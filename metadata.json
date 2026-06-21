@@ -1,0 +1,6 @@
+{
+  "name": "Radiation Dose Dashboard & Report",
+  "description": "ระบบรายงานสรุปปริมาณรังสีสะสมอัตโนมัติ โรงพยาบาลแม่ทา พร้อมระบบลงนามออนไลน์ของหัวหน้างานรังสีเทคนิคและผู้อำนวยการ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
