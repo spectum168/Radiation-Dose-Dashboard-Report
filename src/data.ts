@@ -5,71 +5,71 @@ export const INITIAL_STAFF: StaffMember[] = [
     id: "staff-1",
     name: "นายสิทธิศักดิ์ เลาหกุล",
     position: "หัวหน้างานรังสีเทคนิค (Chief of Radiotechnology)",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 516, "2564": 530, "2565": 773, "2566": 1035, "2567": 1189, "2568": 1245 }
+    department: "แผนกรังสีเทคนิค",
+    historicalDoses: { "2563": 516, "2564": 530, "2565": 773, "2566": 1035, "2567": 1189, "2568": 1245, "2569": 130 }
   },
   {
     id: "staff-2",
     name: "นายธีรพล เตจ๊ะเสาร์",
     position: "พนักงานการแพทย์และรังสี",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 595, "2564": 1233, "2565": 2172, "2566": 2927, "2567": 3808, "2568": 3512 }
+    department: "แผนกรังสีเทคนิค",
+    historicalDoses: { "2563": 595, "2564": 1233, "2565": 2172, "2566": 2927, "2567": 3808, "2568": 3512, "2569": 584 }
   },
   {
     id: "staff-3",
     name: "นายเจษฎา จามิตร",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 537, "2567": 679, "2568": 710 }
+    department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 537, "2567": 679, "2568": 710, "2569": 164 }
   },
   {
     id: "staff-4",
     name: "นายทนณชัย ดวงใจสัก",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 675, "2567": 934, "2568": 895 }
+    department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 675, "2567": 934, "2568": 895, "2569": 104 }
   },
   {
     id: "staff-5",
     name: "นายวีระพงษ์ จอมเมืองกาศ",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 639, "2567": 806, "2568": 820 }
+    department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 639, "2567": 806, "2568": 820, "2569": 110 }
   },
   {
     id: "staff-6",
     name: "นางสาวภาวดี ปัญญากาศ",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 363, "2564": 353, "2565": 461, "2566": 715, "2567": 811, "2568": 785 }
+    department: "แผนกทันตกรรม",
+    historicalDoses: { "2563": 363, "2564": 353, "2565": 461, "2566": 715, "2567": 811, "2568": 785, "2569": 90 }
   },
   {
     id: "staff-7",
     name: "นางสาวกิ่งแก้ว เสรีศักดิ์",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 280, "2564": 310, "2565": 305, "2566": 0, "2567": 0, "2568": 150 }
+    department: "แผนกทันตกรรม",
+    historicalDoses: { "2563": 280, "2564": 310, "2565": 305, "2566": 0, "2567": 0, "2568": 150, "2569": 76 }
   },
   {
     id: "staff-8",
     name: "นายจักรพันธ์ นันดากาศ",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 410, "2564": 420, "2565": 440, "2566": 0, "2567": 0, "2568": 210 }
+    department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
+    historicalDoses: { "2563": 410, "2564": 420, "2565": 440, "2566": 0, "2567": 0, "2568": 210, "2569": 136 }
   },
   {
     id: "staff-9",
     name: "นายปัฐวีพงษ์ มโนชมภู",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 180 }
+    department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 180, "2569": 136 }
   },
   {
     id: "staff-10",
     name: "นายอัครเดช พลอยพิมพ์",
     position: "ผู้ช่วยเหลือคนไข้",
-    department: "งานรังสีเทคนิค กลุ่มงานรังสีวิทยา",
-    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 140 }
+    department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 140, "2569": 136 }
   }
 ];
 
@@ -155,21 +155,29 @@ export function loadStaff(): StaffMember[] {
   
   try {
     list = JSON.parse(stored);
-    // Dynamic migration: Ensure correct positions and names, plus year 2568 historical data are synchronized
+    // Dynamic migration: Ensure correct positions, names, departments, plus years 2568-2569 are synchronized
     let modified = false;
     list = list.map(member => {
       const defaultMember = INITIAL_STAFF.find(m => m.id === member.id);
       if (defaultMember) {
-        if (member.position !== defaultMember.position || member.name !== defaultMember.name || !member.historicalDoses["2568"]) {
+        if (
+          member.position !== defaultMember.position || 
+          member.name !== defaultMember.name || 
+          member.department !== defaultMember.department ||
+          !member.historicalDoses["2568"] ||
+          !member.historicalDoses["2569"]
+        ) {
           modified = true;
           return {
             ...member,
             name: defaultMember.name,
             position: defaultMember.position,
+            department: defaultMember.department,
             historicalDoses: {
               ...defaultMember.historicalDoses,
               ...member.historicalDoses,
-              "2568": defaultMember.historicalDoses["2568"] // Ensure year 2568 is present
+              "2568": defaultMember.historicalDoses["2568"],
+              "2569": defaultMember.historicalDoses["2569"]
             }
           };
         }

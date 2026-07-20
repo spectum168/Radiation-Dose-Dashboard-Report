@@ -11,6 +11,7 @@ import {
 } from './data';
 import SignaturePad from './components/SignaturePad';
 import OfficialReport from './components/OfficialReport';
+import StaffRegistry from './components/StaffRegistry';
 import {
   Activity,
   Calendar,
@@ -25,6 +26,7 @@ import {
   Download,
   Upload,
   User,
+  Users,
   UserCheck,
   BarChart3,
   AlertTriangle,
@@ -40,7 +42,7 @@ import {
 
 export default function App() {
   // Tab control
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'data' | 'report'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'data' | 'report' | 'registry'>('dashboard');
 
   // Core States
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
@@ -55,8 +57,8 @@ export default function App() {
 
   // Dashboard Year Range Selection States
   const [dashboardStartYear, setDashboardStartYear] = useState<number>(2563);
-  const [dashboardEndYear, setDashboardEndYear] = useState<number>(2568);
-  const [yearlyChartTargetYear, setYearlyChartTargetYear] = useState<number>(2568);
+  const [dashboardEndYear, setDashboardEndYear] = useState<number>(2569);
+  const [yearlyChartTargetYear, setYearlyChartTargetYear] = useState<number>(2569);
 
   // New Data Entry States
   const [newDose, setNewDose] = useState({
@@ -72,13 +74,14 @@ export default function App() {
   const [newStaff, setNewStaff] = useState({
     name: '',
     position: '',
-    department: 'งานรังสีเทคนิค กลุ่มงานรังสีวิทยา',
+    department: 'แผนกรังสีเทคนิค',
     y63: 0,
     y64: 0,
     y65: 0,
     y66: 0,
     y67: 0,
-    y68: 0
+    y68: 0,
+    y69: 0
   });
 
   // Load state from local storage on mount
@@ -204,7 +207,8 @@ export default function App() {
         "2565": Number(newStaff.y65) || 0,
         "2566": Number(newStaff.y66) || 0,
         "2567": Number(newStaff.y67) || 0,
-        "2568": Number(newStaff.y68) || 0
+        "2568": Number(newStaff.y68) || 0,
+        "2569": Number(newStaff.y69) || 0
       }
     };
 
@@ -215,13 +219,14 @@ export default function App() {
     setNewStaff({
       name: '',
       position: '',
-      department: 'งานรังสีเทคนิค กลุ่มงานรังสีวิทยา',
+      department: 'แผนกรังสีเทคนิค',
       y63: 0,
       y64: 0,
       y65: 0,
       y66: 0,
       y67: 0,
-      y68: 0
+      y68: 0,
+      y69: 0
     });
 
     alert(`เพิ่มรายชื่อบุคลากรใหม่ "${newMember.name}" สำเร็จ`);
@@ -249,6 +254,61 @@ export default function App() {
       const filteredRecords = doseRecords.filter(r => r.staffId !== id);
       setDoseRecords(filteredRecords);
       saveRecords(filteredRecords);
+    }
+  };
+
+  // Export data to CSV for backup/secondary reporting
+  const handleDownloadCSV = () => {
+    try {
+      let csvContent = "";
+      
+      // Section 1: Staff Members Registry
+      csvContent += "--- STAFF REGISTRY DATA ---\n";
+      csvContent += "ID,Name,Position,Department,Historical Dose 2563 (uSv),Historical Dose 2564 (uSv),Historical Dose 2565 (uSv),Historical Dose 2566 (uSv),Historical Dose 2567 (uSv),Historical Dose 2568 (uSv),Historical Dose 2569 (uSv)\n";
+      
+      staffList.forEach(member => {
+        const d63 = member.historicalDoses["2563"] || 0;
+        const d64 = member.historicalDoses["2564"] || 0;
+        const d65 = member.historicalDoses["2565"] || 0;
+        const d66 = member.historicalDoses["2566"] || 0;
+        const d67 = member.historicalDoses["2567"] || 0;
+        const d68 = member.historicalDoses["2568"] || 0;
+        const d69 = member.historicalDoses["2569"] || 0;
+        
+        const nameEscaped = `"${member.name.replace(/"/g, '""')}"`;
+        const positionEscaped = `"${member.position.replace(/"/g, '""')}"`;
+        const deptEscaped = `"${member.department.replace(/"/g, '""')}"`;
+        
+        csvContent += `${member.id},${nameEscaped},${positionEscaped},${deptEscaped},${d63},${d64},${d65},${d66},${d67},${d68},${d69}\n`;
+      });
+      
+      csvContent += "\n";
+      
+      // Section 2: Dose Records
+      csvContent += "--- DOSE RECORDS ---\n";
+      csvContent += "ID,Staff ID,Staff Name,Year/Month,Analysis No,Hp(10) Deep (uSv),Hp(0.07) Skin (uSv),Hp(3) Eye (uSv),Organ,Grade,Comment\n";
+      
+      doseRecords.forEach(rec => {
+        const staffNameEscaped = `"${rec.staffName.replace(/"/g, '""')}"`;
+        const organEscaped = `"${rec.organ.replace(/"/g, '""')}"`;
+        const commentEscaped = `"${(rec.comment || "").replace(/"/g, '""')}"`;
+        const gradeText = rec.grade === 'S' ? 'S - ปลอดภัย' : rec.grade === 'M' ? 'M - กำกับ' : 'H - เฝ้าระวัง';
+        
+        csvContent += `${rec.id},${rec.staffId},${staffNameEscaped},${rec.yearMonth},${rec.analysisNo},${rec.hp10},${rec.hp007},${rec.hp3},${organEscaped},"${gradeText}",${commentEscaped}\n`;
+      });
+      
+      // Include UTF-8 BOM so Thai characters are properly decoded in Microsoft Excel
+      const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `radiation_dose_backup_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error) {
+      console.error("Export to CSV failed:", error);
+      alert("เกิดข้อผิดพลาดในการดาวน์โหลดไฟล์ CSV");
     }
   };
 
@@ -335,6 +395,19 @@ export default function App() {
           >
             <Layers className="w-4 h-4 text-slate-650" />
             <span>รายงานและจัดการบุคลากร</span>
+          </button>
+
+          <button
+            id="tab-registry"
+            onClick={() => setActiveTab('registry')}
+            className={`flex items-center space-x-3 p-2 rounded-md font-medium text-xs transition ${
+              activeTab === 'registry'
+                ? 'bg-blue-50 text-blue-700'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer'
+            }`}
+          >
+            <Users className="w-4 h-4 text-slate-650" />
+            <span>ทะเบียนประวัติแยกแผนก</span>
           </button>
 
           <button
@@ -475,7 +548,7 @@ export default function App() {
                       }}
                       className="bg-white border border-slate-200 rounded-md py-0.5 px-1.5 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
                     >
-                      {[2563, 2564, 2565, 2566, 2567, 2568].map(y => (
+                      {[2563, 2564, 2565, 2566, 2567, 2568, 2569].map(y => (
                         <option key={y} value={y}>ปี {y}</option>
                       ))}
                     </select>
@@ -491,7 +564,7 @@ export default function App() {
                       }}
                       className="bg-white border border-slate-200 rounded-md py-0.5 px-1.5 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
                     >
-                      {[2563, 2564, 2565, 2566, 2567, 2568].map(y => (
+                      {[2563, 2564, 2565, 2566, 2567, 2568, 2569].map(y => (
                         <option key={y} value={y}>ปี {y}</option>
                       ))}
                     </select>
@@ -506,6 +579,7 @@ export default function App() {
                       (_, idx) => dashboardStartYear + idx
                     );
                     const YEAR_COLORS: Record<string, { bg: string; textBg: string }> = {
+                      "2569": { bg: "bg-purple-600 hover:bg-purple-500", textBg: "bg-purple-600" },
                       "2568": { bg: "bg-indigo-600 hover:bg-indigo-500", textBg: "bg-indigo-600" },
                       "2567": { bg: "bg-blue-600 hover:bg-blue-500", textBg: "bg-blue-600" },
                       "2566": { bg: "bg-cyan-500 hover:bg-cyan-400", textBg: "bg-cyan-500" },
@@ -661,7 +735,7 @@ export default function App() {
                     onChange={(e) => setYearlyChartTargetYear(Number(e.target.value))}
                     className="bg-white border border-slate-200 rounded-md py-0.5 px-2 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
                   >
-                    {[2568, 2567, 2566, 2565, 2564, 2563].map(y => (
+                    {[2569, 2568, 2567, 2566, 2565, 2564, 2563].map(y => (
                       <option key={y} value={y}>ปี {y}</option>
                     ))}
                   </select>
@@ -963,9 +1037,39 @@ export default function App() {
                     />
                   </div>
 
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">แผนกที่สังกัด</label>
+                    <select
+                      id="staff-form-department"
+                      value={newStaff.department}
+                      onChange={(e) => setNewStaff({ ...newStaff, department: e.target.value })}
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white transition cursor-pointer font-sans font-semibold text-slate-700"
+                      required
+                    >
+                      <option value="แผนกรังสีเทคนิค">แผนกรังสีเทคนิค</option>
+                      <option value="แผนกทันตกรรม">แผนกทันตกรรม</option>
+                      <option value="แผนกผู้ช่วยเหลือคนไข้ งานเปล">แผนกผู้ช่วยเหลือคนไข้ งานเปล</option>
+                      <option value="แผนกอื่นๆ">แผนกอื่นๆ / จัดตั้งใหม่</option>
+                    </select>
+                  </div>
+
+                  {newStaff.department === "แผนกอื่นๆ" && (
+                    <div className="animate-fadeIn">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">ระบุชื่อแผนกใหม่ *</label>
+                      <input
+                        id="staff-form-custom-department"
+                        type="text"
+                        placeholder="กรอกชื่อแผนกใหม่"
+                        onChange={(e) => setNewStaff({ ...newStaff, department: e.target.value })}
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white transition"
+                        required
+                      />
+                    </div>
+                  )}
+
                   <div className="border-t border-dashed border-slate-100 pt-3">
                     <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-2">กรอกค่าสะสมรหัสรังสีสะสมปีย้อนหลัง (uSv)</span>
-                    <div className="grid grid-cols-6 gap-1.5">
+                    <div className="grid grid-cols-7 gap-1.5">
                       <div>
                         <label className="block text-[8px] text-slate-500 mb-0.5 text-center">ปี 2563</label>
                         <input
@@ -1026,6 +1130,16 @@ export default function App() {
                           className="w-full text-xs border border-slate-200 rounded-md py-1.5 text-center font-mono"
                         />
                       </div>
+                      <div>
+                        <label className="block text-[8px] text-slate-500 mb-0.5 text-center">ปี 2569</label>
+                        <input
+                          id="staff-y69"
+                          type="number"
+                          value={newStaff.y69}
+                          onChange={(e) => setNewStaff({ ...newStaff, y69: Number(e.target.value) })}
+                          className="w-full text-xs border border-slate-200 rounded-md py-1.5 text-center font-mono"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1069,14 +1183,25 @@ export default function App() {
 
             {/* List Table of individual raw monthly records (add/delete table) */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-8">
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="font-bold text-slate-800 text-base">รายการตรวจปริมาณรังสีรายเดือนเดี่ยวทั้งหมด</h3>
                   <p className="text-xs text-slate-400">ควบคุมฐานข้อมูล ลบบันทึกที่วิเคราะห์ผิด หรือปรับแก้ไขการประเมินย้อนหลัง</p>
                 </div>
-                <span className="text-xs font-mono font-bold bg-slate-100 text-slate-600 px-3 py-1 rounded-full border border-slate-200">
-                  รวม {doseRecords.length} รายการบันทึก
-                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    id="btn-download-csv"
+                    type="button"
+                    onClick={handleDownloadCSV}
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition hover:-translate-y-0.5 duration-200 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>ดาวน์โหลด CSV สำรองข้อมูล</span>
+                  </button>
+                  <span className="text-xs font-mono font-bold bg-slate-100 text-slate-600 px-3 py-1 rounded-full border border-slate-200">
+                    รวม {doseRecords.length} รายการบันทึก
+                  </span>
+                </div>
               </div>
 
               <div className="overflow-x-auto">
@@ -1217,6 +1342,36 @@ export default function App() {
 
             </div>
           </div>
+        )}
+
+        {/* TAB 4: STAFF REGISTRY BY DEPARTMENT */}
+        {activeTab === 'registry' && (
+          <StaffRegistry
+            staffList={staffList}
+            onDeleteStaff={(id, name) => handleDeleteStaff(id, name)}
+            onViewDetail={(staff) => setSelectedStaffForDetail(staff)}
+            onAddStaff={(staffData) => {
+              const newMember: StaffMember = {
+                id: `staff-manual-${Date.now()}`,
+                name: staffData.name,
+                position: staffData.position,
+                department: staffData.department,
+                historicalDoses: {
+                  "2563": Number(staffData.y63) || 0,
+                  "2564": Number(staffData.y64) || 0,
+                  "2565": Number(staffData.y65) || 0,
+                  "2566": Number(staffData.y66) || 0,
+                  "2567": Number(staffData.y67) || 0,
+                  "2568": Number(staffData.y68) || 0,
+                  "2569": Number(staffData.y69) || 0
+                }
+              };
+              const updatedStaff = [...staffList, newMember];
+              setStaffList(updatedStaff);
+              saveStaff(updatedStaff);
+              alert(`เพิ่มรายชื่อบุคลากรใหม่ "${newMember.name}" เข้าแผนก "${newMember.department}" สำเร็จ`);
+            }}
+          />
         )}
 
       </main>

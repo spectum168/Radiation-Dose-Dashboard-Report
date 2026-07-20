@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { DoseRecord, StaffMember, SignatureLog, ReportSettings } from '../types';
 import { FileText, Printer, Download, Eye, FileSpreadsheet, Lock, HelpCircle, RefreshCw, Calendar, Award } from 'lucide-react';
 
+const DEPARTMENTS = ["แผนกรังสีเทคนิค", "แผนกทันตกรรม", "แผนกผู้ช่วยเหลือคนไข้ งานเปล"];
+
 interface OfficialReportProps {
   records: DoseRecord[];
   staff: StaffMember[];
@@ -21,8 +23,8 @@ export default function OfficialReport({
 }: OfficialReportProps) {
   const [reportType, setReportType] = useState<'monthly' | 'yearly' | 'fiveyear'>('monthly');
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
-  const [selectedYear, setSelectedYear] = useState<number>(2568);
-  const [fiveYearRange, setFiveYearRange] = useState<'2563-2567' | '2564-2568'>('2564-2568');
+  const [selectedYear, setSelectedYear] = useState<number>(2569);
+  const [fiveYearRange, setFiveYearRange] = useState<'2563-2567' | '2564-2568' | '2565-2569'>('2565-2569');
 
   // Find unique months listed in records for advanced filtering
   const availableMonths = Array.from(new Set(records.map(r => r.yearMonth)))
@@ -95,7 +97,9 @@ export default function OfficialReport({
   // 3. Process 5-Year Accumulated Doses
   const fiveYearYears = fiveYearRange === '2563-2567' 
     ? [2563, 2564, 2565, 2566, 2567] 
-    : [2564, 2565, 2566, 2567, 2568];
+    : fiveYearRange === '2564-2568'
+    ? [2564, 2565, 2566, 2567, 2568]
+    : [2565, 2566, 2567, 2568, 2569];
 
   const fiveYearDoses = staff.map((member) => {
     const yearlyData = fiveYearYears.map(yr => {
@@ -133,10 +137,10 @@ export default function OfficialReport({
     onUpdateSettings({ ...settings, monthRangeText: `ประจำปีงบประมาณ พ.ศ. ${yr}` });
   };
 
-  const handleFiveYearChange = (range: '2563-2567' | '2564-2568') => {
+  const handleFiveYearChange = (range: '2563-2567' | '2564-2568' | '2565-2569') => {
     setFiveYearRange(range);
-    const start = range === '2563-2567' ? '2563' : '2564';
-    const end = range === '2563-2567' ? '2567' : '2568';
+    const start = range === '2563-2567' ? '2563' : range === '2564-2568' ? '2564' : '2565';
+    const end = range === '2563-2567' ? '2567' : range === '2564-2568' ? '2568' : '2569';
     onUpdateSettings({ ...settings, monthRangeText: `สถิติสะสมย้อนหลัง 5 ปี (พ.ศ. ${start} - ${end})` });
   };
 
@@ -148,7 +152,7 @@ export default function OfficialReport({
       return;
     }
 
-    // Capture dynamic content based on currently selected reportType
+    const DEPARTMENTS = ["แผนกรังสีเทคนิค", "แผนกทันตกรรม", "แผนกผู้ช่วยเหลือคนไข้ งานเปล"];
     let reportTitle = "";
     let reportTableHTML = "";
     
@@ -169,22 +173,37 @@ export default function OfficialReport({
             </tr>
           </thead>
           <tbody>
-            ${monthlyDoses.map((item, idx) => `
-              <tr class="text-xs">
-                <td class="border border-black p-1 text-center font-mono">${idx + 1}</td>
-                <td class="border border-black p-1 font-medium">${item.member.name}</td>
-                <td class="border border-black p-1 text-center text-[10px]">ประจำตัว (ลำตัว)</td>
-                <td class="border border-black p-1 text-center font-mono font-bold">${item.hp10Avg > 0 ? item.hp10Avg : '-'}</td>
-                <td class="border border-black p-1 text-center font-mono">${item.hp07Avg > 0 ? item.hp07Avg : '-'}</td>
-                <td class="border border-black p-1 text-center font-mono">${item.hp3Avg > 0 ? item.hp3Avg : '-'}</td>
-                <td class="border border-black p-1 text-center font-bold text-[11px] text-teal-700">S</td>
-              </tr>
-            `).join('')}
+            ${(() => {
+              let idx = 0;
+              return DEPARTMENTS.map(dept => {
+                const deptItems = monthlyDoses.filter(item => item.member.department === dept);
+                if (deptItems.length === 0) return '';
+                const deptHeader = `
+                  <tr class="bg-gray-55 font-bold">
+                    <td colspan="7" class="border border-black p-1 text-left text-[11px] text-slate-800 pl-2 bg-slate-50">${dept}</td>
+                  </tr>
+                `;
+                const rows = deptItems.map(item => {
+                  idx++;
+                  return `
+                    <tr class="text-xs">
+                      <td class="border border-black p-1 text-center font-mono">${idx}</td>
+                      <td class="border border-black p-1 font-medium">${item.member.name}</td>
+                      <td class="border border-black p-1 text-center text-[10px]">ประจำตัว (ลำตัว)</td>
+                      <td class="border border-black p-1 text-center font-mono font-bold">${item.hp10Avg > 0 ? item.hp10Avg : '-'}</td>
+                      <td class="border border-black p-1 text-center font-mono">${item.hp07Avg > 0 ? item.hp07Avg : '-'}</td>
+                      <td class="border border-black p-1 text-center font-mono">${item.hp3Avg > 0 ? item.hp3Avg : '-'}</td>
+                      <td class="border border-black p-1 text-center font-bold text-[11px] text-teal-700">S</td>
+                    </tr>
+                  `;
+                }).join('');
+                return deptHeader + rows;
+              }).join('');
+            })()}
           </tbody>
         </table>
       `;
     } else if (reportType === 'yearly') {
-      reportType;
       reportTitle = `ตารางรายงานสรุปปริมาณรังสีสะสมรายปี (ประจำปี พ.ศ. ${selectedYear})`;
       reportTableHTML = `
         <table class="w-full text-xs border-collapse border border-black text-black">
@@ -200,17 +219,33 @@ export default function OfficialReport({
             </tr>
           </thead>
           <tbody>
-            ${yearlyDoses.map((item, idx) => `
-              <tr class="text-xs">
-                <td class="border border-black p-1 text-center font-mono">${idx + 1}</td>
-                <td class="border border-black p-1 font-medium">${item.member.name}</td>
-                <td class="border border-black p-1 text-[11px]">${item.member.position}</td>
-                <td class="border border-black p-1 text-center font-mono font-bold text-blue-900">${item.hp10 > 0 ? item.hp10 : '-'}</td>
-                <td class="border border-black p-1 text-center font-mono">${item.hp07 > 0 ? item.hp07 : '-'}</td>
-                <td class="border border-black p-1 text-center font-mono">${item.hp3 > 0 ? item.hp3 : '-'}</td>
-                <td class="border border-black p-1 text-center font-bold text-teal-700">S</td>
-              </tr>
-            `).join('')}
+            ${(() => {
+              let idx = 0;
+              return DEPARTMENTS.map(dept => {
+                const deptItems = yearlyDoses.filter(item => item.member.department === dept);
+                if (deptItems.length === 0) return '';
+                const deptHeader = `
+                  <tr class="bg-gray-55 font-bold">
+                    <td colspan="7" class="border border-black p-1 text-left text-[11px] text-slate-800 pl-2 bg-slate-50">${dept}</td>
+                  </tr>
+                `;
+                const rows = deptItems.map(item => {
+                  idx++;
+                  return `
+                    <tr class="text-xs">
+                      <td class="border border-black p-1 text-center font-mono">${idx}</td>
+                      <td class="border border-black p-1 font-medium">${item.member.name}</td>
+                      <td class="border border-black p-1 text-[11px]">${item.member.position}</td>
+                      <td class="border border-black p-1 text-center font-mono font-bold text-blue-900">${item.hp10 > 0 ? item.hp10 : '-'}</td>
+                      <td class="border border-black p-1 text-center font-mono">${item.hp07 > 0 ? item.hp07 : '-'}</td>
+                      <td class="border border-black p-1 text-center font-mono">${item.hp3 > 0 ? item.hp3 : '-'}</td>
+                      <td class="border border-black p-1 text-center font-bold text-teal-700">S</td>
+                    </tr>
+                  `;
+                }).join('');
+                return deptHeader + rows;
+              }).join('');
+            })()}
           </tbody>
         </table>
       `;
@@ -229,15 +264,31 @@ export default function OfficialReport({
             </tr>
           </thead>
           <tbody>
-            ${fiveYearDoses.map((item, idx) => `
-              <tr class="text-xs">
-                <td class="border border-black p-1 text-center font-mono">${idx + 1}</td>
-                <td class="border border-black p-1 font-medium">${item.member.name}</td>
-                ${item.yearlyData.map(val => `<td class="border border-black p-1 text-center font-mono">${val > 0 ? val : '-'}</td>`).join('')}
-                <td class="border border-black p-1 text-center font-mono font-bold text-blue-900">${item.sum > 0 ? item.sum : '-'}</td>
-                <td class="border border-black p-1 text-center font-mono text-slate-500">${item.avg > 0 ? item.avg : '-'}</td>
-              </tr>
-            `).join('')}
+            ${(() => {
+              let idx = 0;
+              return DEPARTMENTS.map(dept => {
+                const deptItems = fiveYearDoses.filter(item => item.member.department === dept);
+                if (deptItems.length === 0) return '';
+                const deptHeader = `
+                  <tr class="bg-gray-55 font-bold">
+                    <td colspan="${fiveYearYears.length + 4}" class="border border-black p-1 text-left text-[11px] text-slate-800 pl-2 bg-slate-50">${dept}</td>
+                  </tr>
+                `;
+                const rows = deptItems.map(item => {
+                  idx++;
+                  return `
+                    <tr class="text-xs">
+                      <td class="border border-black p-1 text-center font-mono">${idx}</td>
+                      <td class="border border-black p-1 font-medium">${item.member.name}</td>
+                      ${item.yearlyData.map(val => `<td class="border border-black p-1 text-center font-mono">${val > 0 ? val : '-'}</td>`).join('')}
+                      <td class="border border-black p-1 text-center font-mono font-bold text-blue-900">${item.sum > 0 ? item.sum : '-'}</td>
+                      <td class="border border-black p-1 text-center font-mono text-slate-500">${item.avg > 0 ? item.avg : '-'}</td>
+                    </tr>
+                  `;
+                }).join('');
+                return deptHeader + rows;
+              }).join('');
+            })()}
           </tbody>
         </table>
       `;
@@ -536,8 +587,8 @@ export default function OfficialReport({
               id="btn-report-type-fiveyear"
               onClick={() => {
                 setReportType('fiveyear');
-                const start = fiveYearRange === '2563-2567' ? '2563' : '2564';
-                const end = fiveYearRange === '2563-2567' ? '2567' : '2568';
+                const start = fiveYearRange === '2563-2567' ? '2563' : fiveYearRange === '2564-2568' ? '2564' : '2565';
+                const end = fiveYearRange === '2563-2567' ? '2567' : fiveYearRange === '2564-2568' ? '2568' : '2569';
                 onUpdateSettings({ ...settings, monthRangeText: `สถิติสะสมย้อนหลัง 5 ปี (พ.ศ. ${start} - ${end})` });
               }}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
@@ -626,7 +677,7 @@ export default function OfficialReport({
                   onChange={(e) => handleYearChange(Number(e.target.value))}
                   className="w-full text-xs font-bold bg-white text-slate-700 border border-slate-200 rounded-lg p-1.5 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20"
                 >
-                  {[2568, 2567, 2566, 2565, 2564, 2563].map(yr => (
+                  {[2569, 2568, 2567, 2566, 2565, 2564, 2563].map(yr => (
                     <option key={yr} value={yr}>ปี พ.ศ. {yr}</option>
                   ))}
                 </select>
@@ -644,7 +695,8 @@ export default function OfficialReport({
                   onChange={(e) => handleFiveYearChange(e.target.value as any)}
                   className="w-full text-xs font-bold bg-white text-slate-700 border border-slate-200 rounded-lg p-1.5 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="2564-2568">5 ปีล่าสุด (พ.ศ. 2564 - 2568)</option>
+                  <option value="2565-2569">5 ปีล่าสุด (พ.ศ. 2565 - 2569)</option>
+                  <option value="2564-2568">5 ปีก่อน (พ.ศ. 2564 - 2568)</option>
                   <option value="2563-2567">5 ปีก่อนครึ่ง (พ.ศ. 2563 - 2567)</option>
                 </select>
               </div>
@@ -758,25 +810,44 @@ export default function OfficialReport({
                   </tr>
                 </thead>
                 <tbody>
-                  {monthlyDoses.map((item, idx) => (
-                    <tr key={item.member.id} className="hover:bg-slate-50 transition">
-                      <td className="border border-black p-1 text-center font-mono">{idx + 1}</td>
-                      <td className="border border-black p-1 font-sans">{item.member.name}</td>
-                      <td className="border border-black p-1 text-center text-[10px]">ประจำตัว (ลำตัว)</td>
-                      <td className="border border-black p-1 text-center font-mono font-bold">
-                        {item.hp10Avg > 0 ? item.hp10Avg : '-'}
-                      </td>
-                      <td className="border border-black p-1 text-center font-mono">
-                        {item.hp07Avg > 0 ? item.hp07Avg : '-'}
-                      </td>
-                      <td className="border border-black p-1 text-center font-mono">
-                        {item.hp3Avg > 0 ? item.hp3Avg : '-'}
-                      </td>
-                      <td className="border border-black p-1 text-center font-bold font-sans text-[11px] text-teal-700">
-                        S <span className="text-[8px] font-normal text-slate-500">(Safe)</span>
-                      </td>
-                    </tr>
-                  ))}
+                  {(() => {
+                    let idx = 0;
+                    return DEPARTMENTS.map(dept => {
+                      const deptItems = monthlyDoses.filter(item => item.member.department === dept);
+                      if (deptItems.length === 0) return null;
+                      return (
+                        <React.Fragment key={dept}>
+                          <tr className="bg-slate-100 font-bold text-slate-800 text-left text-[11px]">
+                            <td colSpan={7} className="border border-black p-1 bg-slate-100/80 pl-2">
+                              {dept}
+                            </td>
+                          </tr>
+                          {deptItems.map(item => {
+                            idx++;
+                            return (
+                              <tr key={item.member.id} className="hover:bg-slate-50 transition">
+                                <td className="border border-black p-1 text-center font-mono">{idx}</td>
+                                <td className="border border-black p-1 font-sans">{item.member.name}</td>
+                                <td className="border border-black p-1 text-center text-[10px]">ประจำตัว (ลำตัว)</td>
+                                <td className="border border-black p-1 text-center font-mono font-bold">
+                                  {item.hp10Avg > 0 ? item.hp10Avg : '-'}
+                                </td>
+                                <td className="border border-black p-1 text-center font-mono">
+                                  {item.hp07Avg > 0 ? item.hp07Avg : '-'}
+                                </td>
+                                <td className="border border-black p-1 text-center font-mono">
+                                  {item.hp3Avg > 0 ? item.hp3Avg : '-'}
+                                </td>
+                                <td className="border border-black p-1 text-center font-bold font-sans text-[11px] text-teal-700">
+                                  S <span className="text-[8px] font-normal text-slate-500">(Safe)</span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </React.Fragment>
+                      );
+                    });
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -800,25 +871,44 @@ export default function OfficialReport({
                   </tr>
                 </thead>
                 <tbody>
-                  {yearlyDoses.map((item, idx) => (
-                    <tr key={item.member.id} className="hover:bg-slate-50 transition">
-                      <td className="border border-black p-1 text-center font-mono">{idx + 1}</td>
-                      <td className="border border-black p-1 font-sans">{item.member.name}</td>
-                      <td className="border border-black p-1 text-[11px] font-sans">{item.member.position}</td>
-                      <td className="border border-black p-1 text-center font-mono font-bold text-blue-900">
-                        {item.hp10 > 0 ? item.hp10 : '-'}
-                      </td>
-                      <td className="border border-black p-1 text-center font-mono">
-                        {item.hp07 > 0 ? item.hp07 : '-'}
-                      </td>
-                      <td className="border border-black p-1 text-center font-mono">
-                        {item.hp3 > 0 ? item.hp3 : '-'}
-                      </td>
-                      <td className="border border-black p-1 text-center font-bold font-sans text-teal-700">
-                        S <span className="text-[8px] font-normal text-slate-500">(Safe)</span>
-                      </td>
-                    </tr>
-                  ))}
+                  {(() => {
+                    let idx = 0;
+                    return DEPARTMENTS.map(dept => {
+                      const deptItems = yearlyDoses.filter(item => item.member.department === dept);
+                      if (deptItems.length === 0) return null;
+                      return (
+                        <React.Fragment key={dept}>
+                          <tr className="bg-slate-100 font-bold text-slate-800 text-left text-[11px]">
+                            <td colSpan={7} className="border border-black p-1 bg-slate-100/80 pl-2">
+                              {dept}
+                            </td>
+                          </tr>
+                          {deptItems.map(item => {
+                            idx++;
+                            return (
+                              <tr key={item.member.id} className="hover:bg-slate-50 transition">
+                                <td className="border border-black p-1 text-center font-mono">{idx}</td>
+                                <td className="border border-black p-1 font-sans">{item.member.name}</td>
+                                <td className="border border-black p-1 text-[11px] font-sans">{item.member.position}</td>
+                                <td className="border border-black p-1 text-center font-mono font-bold text-blue-900">
+                                  {item.hp10 > 0 ? item.hp10 : '-'}
+                                </td>
+                                <td className="border border-black p-1 text-center font-mono">
+                                  {item.hp07 > 0 ? item.hp07 : '-'}
+                                </td>
+                                <td className="border border-black p-1 text-center font-mono">
+                                  {item.hp3 > 0 ? item.hp3 : '-'}
+                                </td>
+                                <td className="border border-black p-1 text-center font-bold font-sans text-teal-700">
+                                  S <span className="text-[8px] font-normal text-slate-500">(Safe)</span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </React.Fragment>
+                      );
+                    });
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -842,17 +932,36 @@ export default function OfficialReport({
                   </tr>
                 </thead>
                 <tbody>
-                  {fiveYearDoses.map((item, idx) => (
-                    <tr key={item.member.id} className="hover:bg-slate-50 font-sans text-xs">
-                      <td className="border border-black p-1 text-center font-mono">{idx + 1}</td>
-                      <td className="border border-black p-1 font-medium">{item.member.name}</td>
-                      {item.yearlyData.map((val, i) => (
-                        <td key={i} className="border border-black p-1 text-center font-mono">{val > 0 ? val : '-'}</td>
-                      ))}
-                      <td className="border border-black p-1 text-center font-mono font-bold text-blue-900">{item.sum > 0 ? item.sum : '-'}</td>
-                      <td className="border border-black p-1 text-center font-mono text-slate-500">{item.avg > 0 ? item.avg : '-'}</td>
-                    </tr>
-                  ))}
+                  {(() => {
+                    let idx = 0;
+                    return DEPARTMENTS.map(dept => {
+                      const deptItems = fiveYearDoses.filter(item => item.member.department === dept);
+                      if (deptItems.length === 0) return null;
+                      return (
+                        <React.Fragment key={dept}>
+                          <tr className="bg-slate-100 font-bold text-slate-800 text-left text-[11px]">
+                            <td colSpan={fiveYearYears.length + 4} className="border border-black p-1 bg-slate-100/80 pl-2">
+                              {dept}
+                            </td>
+                          </tr>
+                          {deptItems.map(item => {
+                            idx++;
+                            return (
+                              <tr key={item.member.id} className="hover:bg-slate-50 font-sans text-xs">
+                                <td className="border border-black p-1 text-center font-mono">{idx}</td>
+                                <td className="border border-black p-1 font-medium">{item.member.name}</td>
+                                {item.yearlyData.map((val, i) => (
+                                  <td key={i} className="border border-black p-1 text-center font-mono">{val > 0 ? val : '-'}</td>
+                                ))}
+                                <td className="border border-black p-1 text-center font-mono font-bold text-blue-900">{item.sum > 0 ? item.sum : '-'}</td>
+                                <td className="border border-black p-1 text-center font-mono text-slate-500">{item.avg > 0 ? item.avg : '-'}</td>
+                              </tr>
+                            );
+                          })}
+                        </React.Fragment>
+                      );
+                    });
+                  })()}
                 </tbody>
               </table>
             </div>
