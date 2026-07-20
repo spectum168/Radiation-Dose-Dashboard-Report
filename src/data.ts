@@ -70,6 +70,34 @@ export const INITIAL_STAFF: StaffMember[] = [
     position: "ผู้ช่วยเหลือคนไข้",
     department: "แผนกผู้ช่วยเหลือคนไข้ งานเปล",
     historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 140, "2569": 136 }
+  },
+  {
+    id: "staff-11",
+    name: "นางณาตยา ทสพนัสสัก",
+    position: "ผู้ช่วยเหลือคนไข้",
+    department: "แผนกทันตกรรม",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 0, "2569": 0 }
+  },
+  {
+    id: "staff-12",
+    name: "นางสาวเกษณี อินมะกอก",
+    position: "ผู้ช่วยเหลือคนไข้",
+    department: "แผนกทันตกรรม",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 0, "2569": 0 }
+  },
+  {
+    id: "staff-13",
+    name: "นางสาวพรนิภา ผาด่านสกุล",
+    position: "ผู้ช่วยเหลือคนไข้",
+    department: "แผนกทันตกรรม",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 0, "2569": 0 }
+  },
+  {
+    id: "staff-14",
+    name: "นางสาวรจรีย์ เทโวขัด",
+    position: "ผู้ช่วยเหลือคนไข้",
+    department: "แผนกทันตกรรม",
+    historicalDoses: { "2563": 0, "2564": 0, "2565": 0, "2566": 0, "2567": 0, "2568": 0, "2569": 0 }
   }
 ];
 
@@ -183,6 +211,14 @@ export function loadStaff(): StaffMember[] {
         }
       }
       return member;
+    });
+
+    // Automatically append any newly introduced default staff members
+    INITIAL_STAFF.forEach(defaultMember => {
+      if (!list.some(m => m.id === defaultMember.id)) {
+        list.push(defaultMember);
+        modified = true;
+      }
     });
     
     if (modified) {

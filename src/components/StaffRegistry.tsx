@@ -24,13 +24,7 @@ interface StaffRegistryProps {
     name: string;
     position: string;
     department: string;
-    y63: number;
-    y64: number;
-    y65: number;
-    y66: number;
-    y67: number;
-    y68: number;
-    y69: number;
+    historicalDoses: Record<string, number>;
   }) => void;
 }
 
@@ -46,18 +40,31 @@ export default function StaffRegistry({
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
   const [showAddForm, setShowAddForm] = useState(false);
   
+  const systemYears = React.useMemo(() => {
+    const defaultYears = [2563, 2564, 2565, 2566, 2567, 2568, 2569, 2570];
+    const yearsSet = new Set<number>(defaultYears);
+    staffList.forEach(s => {
+      Object.keys(s.historicalDoses).forEach(yr => {
+        const yrVal = parseInt(yr, 10);
+        if (!isNaN(yrVal)) {
+          yearsSet.add(yrVal);
+        }
+      });
+    });
+    return Array.from(yearsSet).sort((a, b) => a - b);
+  }, [staffList]);
+
   // New Staff State
-  const [newStaff, setNewStaff] = useState({
+  const [newStaff, setNewStaff] = useState<{
+    name: string;
+    position: string;
+    department: string;
+    historicalDoses: Record<string, number>;
+  }>({
     name: '',
     position: '',
     department: 'แผนกรังสีเทคนิค',
-    y63: 0,
-    y64: 0,
-    y65: 0,
-    y66: 0,
-    y67: 0,
-    y68: 0,
-    y69: 0
+    historicalDoses: {}
   });
 
   // Handle Form Submission
@@ -68,22 +75,37 @@ export default function StaffRegistry({
       return;
     }
     
-    onAddStaff(newStaff);
+    // Ensure all system years are represented in submitted data
+    const finalDoses: Record<string, number> = {};
+    systemYears.forEach(y => {
+      finalDoses[y.toString()] = newStaff.historicalDoses[y.toString()] || 0;
+    });
+
+    onAddStaff({
+      name: newStaff.name,
+      position: newStaff.position,
+      department: newStaff.department,
+      historicalDoses: finalDoses
+    });
     
     // Reset Form
     setNewStaff({
       name: '',
       position: '',
       department: newStaff.department, // retain selected department for convenience
-      y63: 0,
-      y64: 0,
-      y65: 0,
-      y66: 0,
-      y67: 0,
-      y68: 0,
-      y69: 0
+      historicalDoses: {}
     });
     setShowAddForm(false);
+  };
+
+  const handleDoseChange = (year: number, val: number) => {
+    setNewStaff(prev => ({
+      ...prev,
+      historicalDoses: {
+        ...prev.historicalDoses,
+        [year.toString()]: val
+      }
+    }));
   };
 
   // Filter staff
@@ -289,19 +311,19 @@ export default function StaffRegistry({
 
             <div className="border-t border-dashed border-slate-100 pt-3.5 space-y-2">
               <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                บันทึกปริมาณรังสีสะสมประจำปี (ปี พ.ศ. 2563 - 2569) (หน่วย: uSv)
+                บันทึกปริมาณรังสีสะสมประจำปี (หน่วย: uSv)
               </span>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2">
-                {[2563, 2564, 2565, 2566, 2567, 2568, 2569].map((year) => {
-                  const key = `y${year.toString().slice(2)}` as keyof typeof newStaff;
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-8 gap-2">
+                {systemYears.map((year) => {
+                  const val = newStaff.historicalDoses[year.toString()] || 0;
                   return (
                     <div key={year}>
                       <label className="block text-[10px] text-slate-500 mb-1 text-center">ปี {year}</label>
                       <input
                         type="number"
                         placeholder="0"
-                        value={newStaff[key] as number}
-                        onChange={(e) => setNewStaff({ ...newStaff, [key]: Number(e.target.value) || 0 })}
+                        value={val || ""}
+                        onChange={(e) => handleDoseChange(year, Number(e.target.value) || 0)}
                         className="w-full text-xs text-center border border-slate-200 rounded-xl py-1.5 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition font-mono"
                       />
                     </div>
@@ -403,7 +425,7 @@ export default function StaffRegistry({
                       <th className="p-4 w-12 text-center">ลำดับ</th>
                       <th className="p-4">ข้อมูลเจ้าหน้าที่</th>
                       <th className="p-4">ตำแหน่ง</th>
-                      <th className="p-4 text-center">แนวโน้มรังสีสะสม (2563 - 2569)</th>
+                      <th className="p-4 text-center">แนวโน้มรังสีสะสม (พ.ศ. {systemYears[0]} - {systemYears[systemYears.length - 1]})</th>
                       <th className="p-4 text-center">สะสมรวมสุทธิ</th>
                       <th className="p-4 text-center">ระดับความเสี่ยง</th>
                       <th className="p-4 text-center">การจัดการหลัก</th>
@@ -413,7 +435,7 @@ export default function StaffRegistry({
                     {deptStaff.map((staff, idx) => {
                       const doses = Object.values(staff.historicalDoses) as number[];
                       const sumDose = doses.reduce((a, b) => a + b, 0);
-                      const maxYearlyDose = Math.max(...doses);
+                      const maxYearlyDose = Math.max(...doses, 0);
                       
                       // Safety Status logic
                       let safetyStatus = { 
@@ -469,7 +491,7 @@ export default function StaffRegistry({
                           {/* Annual Dose Trend Bar charts */}
                           <td className="p-4">
                             <div className="flex items-end justify-center space-x-1.5 h-10 pt-2 shrink-0">
-                              {[2563, 2564, 2565, 2566, 2567, 2568, 2569].map((year) => {
+                              {systemYears.map((year) => {
                                 const yrVal = staff.historicalDoses[year.toString()] || 0;
                                 // Scale relative to 2000 uSv warning level limit
                                 const barHeight = `${Math.max(4, Math.min(100, (yrVal / 2000) * 100))}%`;
@@ -490,10 +512,10 @@ export default function StaffRegistry({
                                       className={`w-full rounded-t-sm ${colorClass} transition-all duration-300`}
                                     />
                                     {/* Dynamic Year label (only show on hover) */}
-                                    <div className="absolute bottom-full mb-1 bg-slate-900 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow opacity-0 group-hover:opacity-100 transition duration-150 z-50 whitespace-nowrap font-mono pointer-events-none">
+                                    <div className="absolute bottom-full mb-1 bg-slate-900 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow opacity-0 group-hover:opacity-100 transition duration-150 z-50 whitespace-nowrap font-mono pointer-events-none font-bold">
                                       {year}: {yrVal.toLocaleString()} uSv
                                     </div>
-                                    <span className="text-[7px] text-slate-400 mt-1 scale-90 font-mono select-none">{year.toString().slice(2)}</span>
+                                    <span className="text-[7px] text-slate-400 mt-1 scale-90 font-mono select-none font-bold">{year.toString().slice(2)}</span>
                                   </div>
                                 );
                               })}

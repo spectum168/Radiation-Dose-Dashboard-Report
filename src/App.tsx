@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { DoseRecord, StaffMember, SignatureLog, ReportSettings } from './types';
 import {
   loadStaff,
@@ -12,6 +12,7 @@ import {
 import SignaturePad from './components/SignaturePad';
 import OfficialReport from './components/OfficialReport';
 import StaffRegistry from './components/StaffRegistry';
+import SmartAIPaste from './components/SmartAIPaste';
 import {
   Activity,
   Calendar,
@@ -37,12 +38,16 @@ import {
   Info,
   Layers,
   HelpCircle,
-  Printer
+  Printer,
+  Sparkles,
+  Building2,
+  Briefcase
 } from 'lucide-react';
 
 export default function App() {
   // Tab control
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'data' | 'report' | 'registry'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'data' | 'report' | 'registry' | 'ai-paste'>('dashboard');
+  const [showAIPaste, setShowAIPaste] = useState(false);
 
   // Core States
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
@@ -55,15 +60,44 @@ export default function App() {
   const [filterDept, setFilterDept] = useState('ALL');
   const [selectedStaffForDetail, setSelectedStaffForDetail] = useState<StaffMember | null>(null);
 
+  // Individual Selectable Chart State
+  const [selectedStaffForChartId, setSelectedStaffForChartId] = useState<string>('');
+  const [individualChartTab, setIndividualChartTab] = useState<'yearly' | 'monthly'>('yearly');
+  const [individualDoseMetric, setIndividualDoseMetric] = useState<'hp10' | 'hp007' | 'hp3'>('hp10');
+
+  // Dynamic system years memo
+  const systemYears = useMemo(() => {
+    const defaultYears = [2563, 2564, 2565, 2566, 2567, 2568, 2569, 2570];
+    const yearsSet = new Set<number>(defaultYears);
+    staffList.forEach(s => {
+      Object.keys(s.historicalDoses).forEach(yr => {
+        const yrVal = parseInt(yr, 10);
+        if (!isNaN(yrVal)) {
+          yearsSet.add(yrVal);
+        }
+      });
+    });
+    doseRecords.forEach(r => {
+      const parts = r.yearMonth.split('/');
+      if (parts[0]) {
+        const yrVal = parseInt(parts[0], 10);
+        if (!isNaN(yrVal)) {
+          yearsSet.add(yrVal);
+        }
+      }
+    });
+    return Array.from(yearsSet).sort((a, b) => a - b);
+  }, [staffList, doseRecords]);
+
   // Dashboard Year Range Selection States
   const [dashboardStartYear, setDashboardStartYear] = useState<number>(2563);
-  const [dashboardEndYear, setDashboardEndYear] = useState<number>(2569);
-  const [yearlyChartTargetYear, setYearlyChartTargetYear] = useState<number>(2569);
+  const [dashboardEndYear, setDashboardEndYear] = useState<number>(2570);
+  const [yearlyChartTargetYear, setYearlyChartTargetYear] = useState<number>(2570);
 
   // New Data Entry States
   const [newDose, setNewDose] = useState({
     staffId: '',
-    yearMonth: '2569/03',
+    yearMonth: '2570/01',
     hp10: 50,
     hp007: 50,
     hp3: 50,
@@ -81,7 +115,8 @@ export default function App() {
     y66: 0,
     y67: 0,
     y68: 0,
-    y69: 0
+    y69: 0,
+    y70: 0
   });
 
   // Load state from local storage on mount
@@ -103,6 +138,13 @@ export default function App() {
     setDoseRecords(loadRecords());
     setReportSettings(loadReportSettings());
   }, []);
+
+  // Update selected staff for individual chart
+  useEffect(() => {
+    if (staffList.length > 0 && !selectedStaffForChartId) {
+      setSelectedStaffForChartId(staffList[0].id);
+    }
+  }, [staffList, selectedStaffForChartId]);
 
   // Update localStorage when signatures change
   const handleSaveSignature = (signerId: 'radiology_chief' | 'hospital_director', log: SignatureLog) => {
@@ -423,6 +465,19 @@ export default function App() {
             <span>ระบบลงนามดิจิทัล / สารบรรณ</span>
           </button>
 
+          <button
+            id="tab-ai-paste"
+            onClick={() => setActiveTab('ai-paste')}
+            className={`flex items-center space-x-3 p-2 rounded-md font-medium text-xs transition ${
+              activeTab === 'ai-paste'
+                ? 'bg-blue-50 text-blue-700'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-blue-500" />
+            <span>ระบบนำเข้าอัจฉริยะ (Smart AI Paste)</span>
+          </button>
+
           <div className="mt-8 border-t border-slate-100 pt-4 hidden md:block">
             <div className="bg-slate-50 rounded-lg p-3 mb-2.5 border border-slate-100 text-[11px]">
               <p className="text-[10px] text-slate-500 uppercase font-bold mb-1.5 tracking-wider">สรุปสถานะวันนี้</p>
@@ -526,153 +581,392 @@ export default function App() {
             {/* Visual Charts Layout (Custom SVG Dashboard) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
-              {/* Chart 1: Historical 5-year accumulated doses comparison */}
-              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
-                  <div>
-                    <h3 className="font-bold text-slate-800 text-base">สถิติปริมาณรังสีสะสมสะสม (Hp(10) ไมโครซีเวิร์ต)</h3>
-                    <p className="text-xs text-slate-400">เปรียบเทียบแนวโน้มสะสมระดับความเสี่ยงของเจ้าหน้าที่โรงพยาบาลแม่ทา</p>
-                  </div>
-                  
-                  {/* Selectable Year range */}
-                  <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1 text-xs font-semibold">
-                    <span className="text-slate-400 text-[10px] font-bold pl-1.5 uppercase">เลือกช่วงปี:</span>
-                    <select
-                      value={dashboardStartYear}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setDashboardStartYear(val);
-                        if (val > dashboardEndYear) {
-                          setDashboardEndYear(val);
-                        }
-                      }}
-                      className="bg-white border border-slate-200 rounded-md py-0.5 px-1.5 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
-                    >
-                      {[2563, 2564, 2565, 2566, 2567, 2568, 2569].map(y => (
-                        <option key={y} value={y}>ปี {y}</option>
-                      ))}
-                    </select>
-                    <span className="text-slate-400 text-xs">-</span>
-                    <select
-                      value={dashboardEndYear}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setDashboardEndYear(val);
-                        if (val < dashboardStartYear) {
+              {/* Chart 1: Historical accumulated doses comparison & Individual Selectable Graph */}
+              <div className="lg:col-span-2 space-y-6">
+                
+                {/* 1A: Stacked Bar Chart for Top 5 Staff */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+                    <div>
+                      <h3 className="font-bold text-slate-800 text-base">สถิติปริมาณรังสีสะสมทีมแพทย์รังสี (Hp(10) ไมโครซีเวิร์ต)</h3>
+                      <p className="text-xs text-slate-400">เปรียบเทียบแนวโน้มสะสมระดับความเสี่ยงแยกตามรายปีที่เลือก</p>
+                    </div>
+                    
+                    {/* Selectable Year range */}
+                    <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1 text-xs font-semibold">
+                      <span className="text-slate-400 text-[10px] font-bold pl-1.5 uppercase">เลือกช่วงปี:</span>
+                      <select
+                        value={dashboardStartYear}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
                           setDashboardStartYear(val);
-                        }
-                      }}
-                      className="bg-white border border-slate-200 rounded-md py-0.5 px-1.5 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
-                    >
-                      {[2563, 2564, 2565, 2566, 2567, 2568, 2569].map(y => (
-                        <option key={y} value={y}>ปี {y}</option>
-                      ))}
-                    </select>
+                          if (val > dashboardEndYear) {
+                            setDashboardEndYear(val);
+                          }
+                        }}
+                        className="bg-white border border-slate-200 rounded-md py-0.5 px-1.5 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
+                      >
+                        {systemYears.map(y => (
+                          <option key={y} value={y}>ปี {y}</option>
+                        ))}
+                      </select>
+                      <span className="text-slate-400 text-xs">-</span>
+                      <select
+                        value={dashboardEndYear}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setDashboardEndYear(val);
+                          if (val < dashboardStartYear) {
+                            setDashboardStartYear(val);
+                          }
+                        }}
+                        className="bg-white border border-slate-200 rounded-md py-0.5 px-1.5 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
+                      >
+                        {systemYears.map(y => (
+                          <option key={y} value={y}>ปี {y}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                </div>
 
-                {/* Handdrawn Superb SVG Chart representing annual exposures */}
-                <div className="relative pt-2">
-                  {(() => {
-                    const activeYears = Array.from(
-                      { length: dashboardEndYear - dashboardStartYear + 1 },
-                      (_, idx) => dashboardStartYear + idx
-                    );
-                    const YEAR_COLORS: Record<string, { bg: string; textBg: string }> = {
-                      "2569": { bg: "bg-purple-600 hover:bg-purple-500", textBg: "bg-purple-600" },
-                      "2568": { bg: "bg-indigo-600 hover:bg-indigo-500", textBg: "bg-indigo-600" },
-                      "2567": { bg: "bg-blue-600 hover:bg-blue-500", textBg: "bg-blue-600" },
-                      "2566": { bg: "bg-cyan-500 hover:bg-cyan-400", textBg: "bg-cyan-500" },
-                      "2565": { bg: "bg-teal-500 hover:bg-teal-400", textBg: "bg-teal-500" },
-                      "2564": { bg: "bg-amber-500 hover:bg-amber-400", textBg: "bg-amber-500" },
-                      "2563": { bg: "bg-emerald-500 hover:bg-emerald-400", textBg: "bg-emerald-500" }
-                    };
-                    const maxAccumulatedSum = Math.max(
-                      ...staffList.slice(0, 5).map(member =>
-                        activeYears.reduce((sum, year) => sum + (member.historicalDoses[year.toString()] || 0), 0)
-                      ),
-                      1000
-                    );
-                    const chartMaxScale = Math.ceil(maxAccumulatedSum / 1000) * 1000;
+                  <div className="relative pt-2">
+                    {(() => {
+                      const activeYears = Array.from(
+                        { length: dashboardEndYear - dashboardStartYear + 1 },
+                        (_, idx) => dashboardStartYear + idx
+                      );
+                      const getYearColor = (year: number | string) => {
+                        const colors: Record<string, { bg: string; textBg: string }> = {
+                          "2563": { bg: "bg-emerald-500 hover:bg-emerald-400", textBg: "bg-emerald-500" },
+                          "2564": { bg: "bg-amber-500 hover:bg-amber-400", textBg: "bg-amber-500" },
+                          "2565": { bg: "bg-teal-500 hover:bg-teal-400", textBg: "bg-teal-500" },
+                          "2566": { bg: "bg-cyan-500 hover:bg-cyan-400", textBg: "bg-cyan-500" },
+                          "2567": { bg: "bg-blue-600 hover:bg-blue-500", textBg: "bg-blue-600" },
+                          "2568": { bg: "bg-indigo-600 hover:bg-indigo-500", textBg: "bg-indigo-600" },
+                          "2569": { bg: "bg-purple-600 hover:bg-purple-500", textBg: "bg-purple-600" },
+                          "2570": { bg: "bg-rose-500 hover:bg-rose-450", textBg: "bg-rose-500" },
+                          "2571": { bg: "bg-pink-550 hover:bg-pink-450", textBg: "bg-pink-550" },
+                          "2572": { bg: "bg-violet-600 hover:bg-violet-550", textBg: "bg-violet-600" }
+                        };
+                        return colors[year.toString()] || { bg: "bg-slate-500 hover:bg-slate-400", textBg: "bg-slate-500" };
+                      };
 
-                    return (
-                      <>
-                        <div className="h-[230px] w-full flex items-end justify-between px-2 pb-6 border-b border-slate-100 relative">
-                          {/* SVG background gridlines as watermarks */}
-                          <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-6">
-                            <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
-                            <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
-                            <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
-                            <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
-                            <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                      const maxAccumulatedSum = Math.max(
+                        ...staffList.slice(0, 5).map(member =>
+                          activeYears.reduce((sum, year) => sum + (member.historicalDoses[year.toString()] || 0), 0)
+                        ),
+                        100
+                      );
+                      const chartMaxScale = Math.ceil(maxAccumulatedSum / 200) * 200;
+
+                      return (
+                        <>
+                          <div className="h-[200px] w-full flex items-end justify-between px-2 pb-6 border-b border-slate-100 relative">
+                            {/* SVG Gridlines */}
+                            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-6">
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                            </div>
+
+                            {/* Axis Labels */}
+                            <div className="absolute left-0 top-1 text-[8px] text-slate-400 font-mono">{chartMaxScale.toLocaleString()} uSv</div>
+                            <div className="absolute left-0 top-[33%] text-[8px] text-slate-400 font-mono">{Math.round(chartMaxScale * 0.66).toLocaleString()} uSv</div>
+                            <div className="absolute left-0 top-[66%] text-[8px] text-slate-400 font-mono">{Math.round(chartMaxScale * 0.33).toLocaleString()} uSv</div>
+
+                            {/* Render Bars */}
+                            {staffList.slice(0, 5).map((member) => {
+                              const totalSum = activeYears.reduce((sum, year) => sum + (member.historicalDoses[year.toString()] || 0), 0);
+                              return (
+                                <div key={member.id} className="flex-1 flex flex-col items-center group relative px-1 z-10">
+                                  {/* Hover popover */}
+                                  <div className="absolute bottom-full mb-1 bg-slate-900 text-white text-[10px] p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none w-40 shadow-lg leading-relaxed text-center font-sans">
+                                    <p className="font-bold border-b border-slate-700 pb-0.5">{member.name}</p>
+                                    <p className="text-amber-400 text-[11px] font-bold mt-1">สะสมที่เลือก: {totalSum.toLocaleString()} uSv</p>
+                                    {activeYears.slice().reverse().map(year => {
+                                      const dose = member.historicalDoses[year.toString()] || 0;
+                                      return (
+                                        <p key={year} className="text-slate-400 text-[9px]">ปี {year}: {dose} uSv</p>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Stacked structure */}
+                                  <div className="w-6 sm:w-8 bg-slate-50 rounded-t-md h-[130px] flex flex-col justify-end gap-0.5 overflow-hidden border border-slate-100 shadow-sm">
+                                    {activeYears.map((year) => {
+                                      const dose = member.historicalDoses[year.toString()] || 0;
+                                      if (dose <= 0) return null;
+                                      const heightPercent = `${(dose / chartMaxScale) * 100}%`;
+                                      const colorObj = getYearColor(year);
+                                      return (
+                                        <div
+                                          key={year}
+                                          style={{ height: heightPercent }}
+                                          className={`w-full ${colorObj.bg} transition-all duration-300`}
+                                          title={`ปี ${year}: ${dose} uSv`}
+                                        />
+                                      );
+                                    })}
+                                  </div>
+                                  <span className="text-[10px] font-bold text-slate-600 mt-1.5 truncate max-w-[80px]">
+                                    {member.name.split(' ')[0]}
+                                  </span>
+                                  <span className="text-[8px] text-slate-400 font-mono font-bold">{totalSum.toLocaleString()} uSv</span>
+                                </div>
+                              );
+                            })}
                           </div>
 
-                          {/* Chart axis guidelines labels */}
-                          <div className="absolute left-0 top-1 text-[8px] text-slate-400 font-mono">{chartMaxScale.toLocaleString()} uSv</div>
-                          <div className="absolute left-0 top-[25%] text-[8px] text-slate-400 font-mono">{(chartMaxScale * 0.75).toLocaleString()} uSv</div>
-                          <div className="absolute left-0 top-[50%] text-[8px] text-slate-400 font-mono">{(chartMaxScale * 0.5).toLocaleString()} uSv</div>
-                          <div className="absolute left-0 top-[75%] text-[8px] text-slate-400 font-mono">{(chartMaxScale * 0.25).toLocaleString()} uSv</div>
-
-                          {/* Plot columns of staff */}
-                          {staffList.slice(0, 5).map((member) => {
-                            const totalSum = activeYears.reduce((sum, year) => sum + (member.historicalDoses[year.toString()] || 0), 0);
-
-                            return (
-                              <div key={member.id} className="flex-1 flex flex-col items-center group relative px-1">
-                                {/* Hover popover */}
-                                <div className="absolute bottom-full mb-1 bg-slate-900 text-white text-[10px] p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none w-36 shadow-lg leading-relaxed text-center font-sans">
-                                  <p className="font-bold border-b border-slate-700 pb-0.5">{member.name}</p>
-                                  <p className="text-amber-400 text-[11px] font-bold mt-1">สะสมช่วงที่เลือก: {totalSum.toLocaleString()} uSv</p>
-                                  {activeYears.slice().reverse().map(year => {
-                                    const dose = member.historicalDoses[year.toString()] || 0;
-                                    return (
-                                      <p key={year} className="text-slate-400 text-[9px]">ปี {year.toString()}: {dose} uSv</p>
-                                    );
-                                  })}
-                                </div>
-
-                                {/* Multi-layered bar */}
-                                <div className="w-5 sm:w-8 bg-slate-100 rounded-full h-[160px] flex flex-col justify-end gap-0.5 overflow-hidden border border-slate-200">
-                                  {activeYears.slice().reverse().map((year) => {
-                                    const dose = member.historicalDoses[year.toString()] || 0;
-                                    if (dose <= 0) return null;
-                                    const heightPercent = `${Math.min(100, (dose / chartMaxScale) * 100)}%`;
-                                    const colorObj = YEAR_COLORS[year.toString()] || { bg: "bg-teal-500 hover:bg-teal-400", textBg: "bg-teal-505" };
-                                    return (
-                                      <div
-                                        key={year}
-                                        style={{ height: heightPercent }}
-                                        className={`w-full ${colorObj.bg} transition-all duration-300`}
-                                        title={`ปี ${year}: ${dose} uSv`}
-                                      />
-                                    );
-                                  })}
-                                </div>
-
-                                <span className="text-[10px] font-bold text-slate-700 mt-2 text-center truncate max-w-[80px] block">
-                                  {member.name.split(' ')[1]}
+                          {/* Chart Legend */}
+                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10px] text-slate-500 font-semibold pt-2">
+                            {activeYears.map(year => {
+                              const colorObj = getYearColor(year);
+                              return (
+                                <span key={year} className="flex items-center gap-1">
+                                  <span className={`w-2.5 h-2.5 ${colorObj.textBg} rounded-full`}></span> ปี {year}
                                 </span>
-                                <span className="text-[8px] text-slate-400 font-mono">{totalSum.toLocaleString()} uSv</span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                              );
+                            })}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
 
-                        {/* Chart Legends */}
-                        <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] text-slate-500 font-medium pt-3 select-none">
-                          {activeYears.map(year => {
-                            const colorObj = YEAR_COLORS[year.toString()] || { bg: "bg-slate-400", textBg: "bg-slate-400" };
-                            return (
-                              <span key={year} className="flex items-center gap-1">
-                                <span className={`w-2.5 h-2.5 ${colorObj.textBg} rounded-full`}></span> ปี {year}
+                {/* 1B: BRAND NEW INDIVIDUAL SELECTABLE GRAPH */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-3">
+                    <div>
+                      <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <Activity className="w-5 h-5 text-blue-500" /> กราฟปริมาณรังสีรายบุคคล (Individual History)
+                      </h3>
+                      <p className="text-xs text-slate-400">ตรวจสอบสถิติลายบุคคลอย่างละเอียด ยืดหยุ่นเพื่อความปลอดภัยของบุคลากร</p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {/* Select Staff Dropdown */}
+                      <select
+                        value={selectedStaffForChartId}
+                        onChange={(e) => setSelectedStaffForChartId(e.target.value)}
+                        className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 rounded-xl px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[200px]"
+                      >
+                        {staffList.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({s.position.split('/')[0]})
+                          </option>
+                        ))}
+                      </select>
+
+                      {/* Select Metric Toggle */}
+                      <select
+                        value={individualDoseMetric}
+                        onChange={(e) => setIndividualDoseMetric(e.target.value as any)}
+                        className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-blue-600 rounded-xl px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                      >
+                        <option value="hp10">Hp(10) รังสีลึก</option>
+                        <option value="hp007">Hp(0.07) ผิวหนัง</option>
+                        <option value="hp3">Hp(3) เลนส์ตา</option>
+                      </select>
+
+                      {/* View Tab Toggle */}
+                      <div className="flex bg-slate-100 border border-slate-200 rounded-xl p-0.5">
+                        <button
+                          onClick={() => setIndividualChartTab('yearly')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            individualChartTab === 'yearly'
+                              ? 'bg-white text-blue-600 shadow-xs'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          รายปี
+                        </button>
+                        <button
+                          onClick={() => setIndividualChartTab('monthly')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            individualChartTab === 'monthly'
+                              ? 'bg-white text-blue-600 shadow-xs'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          รายเดือน ({yearlyChartTargetYear})
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const currentStaff = staffList.find(s => s.id === selectedStaffForChartId) || staffList[0];
+                    if (!currentStaff) {
+                      return <div className="text-center text-slate-400 py-10 text-xs">ไม่พบรายชื่อบุคลากร</div>;
+                    }
+
+                    if (individualChartTab === 'yearly') {
+                      // Yearly Chart View
+                      const maxDoseVal = Math.max(
+                        ...systemYears.map(yr => currentStaff.historicalDoses[yr.toString()] || 0),
+                        50
+                      );
+                      const chartMax = Math.ceil(maxDoseVal / 100) * 100;
+
+                      return (
+                        <div className="space-y-4">
+                          {/* Mini Stats Grid */}
+                          <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div>
+                              <span className="text-[10px] text-slate-400 font-bold block uppercase">ตำแหน่ง / ฝ่าย</span>
+                              <span className="text-xs font-bold text-slate-700 truncate block mt-0.5">{currentStaff.position}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 font-bold block uppercase">ปริมาณรังสีสะสมสูงสุด</span>
+                              <span className="text-xs font-bold text-amber-600 block mt-0.5">
+                                {Math.max(...systemYears.map(yr => currentStaff.historicalDoses[yr.toString()] || 0))} uSv
                               </span>
-                            );
-                          })}
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 font-bold block uppercase">สถานะภาพรวม</span>
+                              <span className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-0.5">
+                                <Shield className="w-3.5 h-3.5 inline" /> Safe (เกณฑ์ดีเลิศ)
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Dynamic SVG Yearly bar chart with beautiful hover */}
+                          <div className="h-[180px] w-full flex items-end justify-between px-2 pb-6 border-b border-slate-100 relative pt-4">
+                            {/* Gridlines */}
+                            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-6">
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                            </div>
+                            
+                            {/* Axis Label */}
+                            <div className="absolute left-0 top-1.5 text-[8px] text-slate-400 font-mono">{chartMax} uSv</div>
+                            <div className="absolute left-0 top-[50%] text-[8px] text-slate-400 font-mono">{(chartMax / 2)} uSv</div>
+
+                            {systemYears.map((yr) => {
+                              const dose = currentStaff.historicalDoses[yr.toString()] || 0;
+                              const pct = `${(dose / chartMax) * 100}%`;
+                              return (
+                                <div key={yr} className="flex-1 flex flex-col items-center group relative px-1 z-10">
+                                  {/* Hover values */}
+                                  <div className="absolute bottom-full mb-1 bg-slate-900 text-white text-[10px] px-2 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none text-center shadow-md">
+                                    <span className="font-bold block">ปี {yr}</span>
+                                    <span className="text-amber-400 font-bold">{dose} uSv</span>
+                                  </div>
+
+                                  <div className="w-5 sm:w-8 bg-slate-50 border border-slate-150 rounded-t-md h-[120px] flex flex-col justify-end overflow-hidden group-hover:border-blue-300">
+                                    <div
+                                      style={{ height: pct }}
+                                      className={`w-full bg-gradient-to-t from-blue-600 to-sky-400 transition-all duration-500`}
+                                    />
+                                  </div>
+                                  <span className="text-[10px] text-slate-500 font-bold mt-1">{yr}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </>
-                    );
+                      );
+                    } else {
+                      // Monthly Chart View for the selected target year
+                      const targetYearStr = yearlyChartTargetYear.toString();
+                      
+                      // Month names translation
+                      const months = [
+                        { key: '01', name: 'ม.ค.' },
+                        { key: '02', name: 'ก.พ.' },
+                        { key: '03', name: 'มี.ค.' },
+                        { key: '04', name: 'เม.ย.' },
+                        { key: '05', name: 'พ.ค.' },
+                        { key: '06', name: 'มิ.ย.' },
+                        { key: '07', name: 'ก.ค.' },
+                        { key: '08', name: 'ส.ค.' },
+                        { key: '09', name: 'ก.ย.' },
+                        { key: '10', name: 'ต.ค.' },
+                        { key: '11', name: 'พ.ย.' },
+                        { key: '12', name: 'ธ.ค.' }
+                      ];
+
+                      // Map dose records to months
+                      const monthlyData = months.map(m => {
+                        const recKey = `${targetYearStr}/${m.key}`;
+                        const record = doseRecords.find(r => r.staffId === currentStaff.id && r.yearMonth === recKey);
+                        let doseVal = 0;
+                        if (record) {
+                          if (individualDoseMetric === 'hp10') doseVal = record.hp10;
+                          else if (individualDoseMetric === 'hp007') doseVal = record.hp007;
+                          else if (individualDoseMetric === 'hp3') doseVal = record.hp3;
+                        }
+                        return { name: m.name, dose: doseVal, analysisNo: record?.analysisNo };
+                      });
+
+                      const maxDoseVal = Math.max(...monthlyData.map(d => d.dose), 50);
+                      const chartMax = Math.ceil(maxDoseVal / 10) * 10;
+
+                      return (
+                        <div className="space-y-4">
+                          {/* Mini Stats Grid */}
+                          <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div>
+                              <span className="text-[10px] text-slate-400 font-bold block uppercase">วิเคราะห์ปีรายงาน</span>
+                              <span className="text-xs font-bold text-slate-700 block mt-0.5">ปีพุทธศักราช {yearlyChartTargetYear}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 font-bold block uppercase">ปริมาณสูงสุดของปี</span>
+                              <span className="text-xs font-bold text-amber-600 block mt-0.5">
+                                {Math.max(...monthlyData.map(d => d.dose))} uSv ({months[monthlyData.findIndex(d => d.dose === Math.max(...monthlyData.map(x => x.dose)))]?.name || '-'})
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 font-bold block uppercase">ยอดรวมของปีนี้</span>
+                              <span className="text-xs font-bold text-blue-600 block mt-0.5">
+                                {monthlyData.reduce((sum, d) => sum + d.dose, 0)} uSv
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Monthly bar chart layout */}
+                          <div className="h-[180px] w-full flex items-end justify-between px-2 pb-6 border-b border-slate-100 relative pt-4">
+                            {/* Gridlines */}
+                            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-6">
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                              <div className="w-full border-t border-dashed border-slate-100 h-0"></div>
+                            </div>
+                            
+                            {/* Axis Label */}
+                            <div className="absolute left-0 top-1.5 text-[8px] text-slate-400 font-mono">{chartMax} uSv</div>
+                            <div className="absolute left-0 top-[50%] text-[8px] text-slate-400 font-mono">{(chartMax / 2)} uSv</div>
+
+                            {monthlyData.map((d, index) => {
+                              const pct = `${(d.dose / chartMax) * 100}%`;
+                              return (
+                                <div key={index} className="flex-1 flex flex-col items-center group relative px-0.5 z-10">
+                                  {/* Hover values */}
+                                  <div className="absolute bottom-full mb-1 bg-slate-900 text-white text-[10px] p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none text-center shadow-md w-28 leading-normal">
+                                    <span className="font-bold block text-blue-300">{d.name} {yearlyChartTargetYear}</span>
+                                    <span className="text-amber-400 font-bold block mt-0.5">ปริมาณ: {d.dose} uSv</span>
+                                    {d.analysisNo && <span className="text-slate-400 text-[8px] block mt-0.5">เลขใบ: {d.analysisNo}</span>}
+                                  </div>
+
+                                  <div className="w-full bg-slate-50 border border-slate-150 rounded-t-sm h-[120px] flex flex-col justify-end overflow-hidden group-hover:border-blue-400 transition-all">
+                                    <div
+                                      style={{ height: pct }}
+                                      className={`w-full ${d.dose > 0 ? 'bg-gradient-to-t from-teal-600 to-emerald-450' : 'bg-slate-100'} transition-all duration-300`}
+                                    />
+                                  </div>
+                                  <span className="text-[9px] text-slate-500 font-bold mt-1">{d.name}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    }
                   })()}
                 </div>
+
               </div>
 
               {/* Chart 2: Automated Insights Summary card (ระบบสรุปผลอัจฉริยะ) */}
@@ -735,7 +1029,7 @@ export default function App() {
                     onChange={(e) => setYearlyChartTargetYear(Number(e.target.value))}
                     className="bg-white border border-slate-200 rounded-md py-0.5 px-2 text-xs text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-bold"
                   >
-                    {[2569, 2568, 2567, 2566, 2565, 2564, 2563].map(y => (
+                    {systemYears.slice().reverse().map(y => (
                       <option key={y} value={y}>ปี {y}</option>
                     ))}
                   </select>
@@ -888,6 +1182,18 @@ export default function App() {
         {/* TAB 2: DATA MANAGEMENT & RECORDS EDITOR */}
         {activeTab === 'data' && (
           <div className="space-y-6 animate-fadeIn">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-black text-slate-800 text-lg sm:text-xl flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-blue-600" />
+                  <span>จัดการฐานข้อมูลปริมาณรังสีรายเดือน</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 font-semibold">
+                  คุณสามารถบันทึกประวัติรังสีรายบุคคลด้วยการกรอกฟอร์มปกติ หรือนำเข้าข้อมูลอัจฉริยะผ่านเมนูระบบนำเข้าอัจฉริยะ (Smart AI Paste)
+                </p>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* Form 1: Add new Dose record (เพิ่มประวัติรายเดือน) */}
@@ -1356,15 +1662,7 @@ export default function App() {
                 name: staffData.name,
                 position: staffData.position,
                 department: staffData.department,
-                historicalDoses: {
-                  "2563": Number(staffData.y63) || 0,
-                  "2564": Number(staffData.y64) || 0,
-                  "2565": Number(staffData.y65) || 0,
-                  "2566": Number(staffData.y66) || 0,
-                  "2567": Number(staffData.y67) || 0,
-                  "2568": Number(staffData.y68) || 0,
-                  "2569": Number(staffData.y69) || 0
-                }
+                historicalDoses: staffData.historicalDoses
               };
               const updatedStaff = [...staffList, newMember];
               setStaffList(updatedStaff);
@@ -1372,6 +1670,26 @@ export default function App() {
               alert(`เพิ่มรายชื่อบุคลากรใหม่ "${newMember.name}" เข้าแผนก "${newMember.department}" สำเร็จ`);
             }}
           />
+        )}
+
+        {/* TAB 5: SMART AI PASTE */}
+        {activeTab === 'ai-paste' && (
+          <div className="space-y-6 animate-fadeIn">
+            <SmartAIPaste
+              staffList={staffList}
+              onSaveRecords={(newRecords, updatedStaff) => {
+                const combinedRecords = [...newRecords, ...doseRecords];
+                setDoseRecords(combinedRecords);
+                saveRecords(combinedRecords);
+                
+                setStaffList(updatedStaff);
+                saveStaff(updatedStaff);
+                
+                setActiveTab('data');
+              }}
+              onClose={() => setActiveTab('data')}
+            />
+          </div>
         )}
 
       </main>

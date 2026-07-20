@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { DoseRecord, StaffMember, SignatureLog, ReportSettings } from '../types';
 import { FileText, Printer, Download, Eye, FileSpreadsheet, Lock, HelpCircle, RefreshCw, Calendar, Award } from 'lucide-react';
 
@@ -23,8 +23,46 @@ export default function OfficialReport({
 }: OfficialReportProps) {
   const [reportType, setReportType] = useState<'monthly' | 'yearly' | 'fiveyear'>('monthly');
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
-  const [selectedYear, setSelectedYear] = useState<number>(2569);
-  const [fiveYearRange, setFiveYearRange] = useState<'2563-2567' | '2564-2568' | '2565-2569'>('2565-2569');
+
+  const systemYears = useMemo(() => {
+    const defaultYears = [2563, 2564, 2565, 2566, 2567, 2568, 2569, 2570];
+    const yearsSet = new Set<number>(defaultYears);
+    staff.forEach(s => {
+      Object.keys(s.historicalDoses).forEach(yr => {
+        const yrVal = parseInt(yr, 10);
+        if (!isNaN(yrVal)) {
+          yearsSet.add(yrVal);
+        }
+      });
+    });
+    records.forEach(r => {
+      const parts = r.yearMonth.split('/');
+      if (parts[0]) {
+        const yrVal = parseInt(parts[0], 10);
+        if (!isNaN(yrVal)) {
+          yearsSet.add(yrVal);
+        }
+      }
+    });
+    return Array.from(yearsSet).sort((a, b) => a - b);
+  }, [staff, records]);
+
+  const maxYear = systemYears[systemYears.length - 1] || 2570;
+
+  const [selectedYear, setSelectedYear] = useState<number>(2570);
+  const [fiveYearRange, setFiveYearRange] = useState<string>('');
+
+  useEffect(() => {
+    if (fiveYearRange === '') {
+      setFiveYearRange(`${maxYear - 4}-${maxYear}`);
+    }
+  }, [maxYear]);
+
+  useEffect(() => {
+    if (selectedYear === 2569 && maxYear >= 2570) {
+      setSelectedYear(maxYear);
+    }
+  }, [maxYear]);
 
   // Find unique months listed in records for advanced filtering
   const availableMonths = Array.from(new Set(records.map(r => r.yearMonth)))
@@ -95,11 +133,11 @@ export default function OfficialReport({
   });
 
   // 3. Process 5-Year Accumulated Doses
-  const fiveYearYears = fiveYearRange === '2563-2567' 
-    ? [2563, 2564, 2565, 2566, 2567] 
-    : fiveYearRange === '2564-2568'
-    ? [2564, 2565, 2566, 2567, 2568]
-    : [2565, 2566, 2567, 2568, 2569];
+  const fiveYearYears = useMemo(() => {
+    if (!fiveYearRange) return [maxYear - 4, maxYear - 3, maxYear - 2, maxYear - 1, maxYear];
+    const [start] = fiveYearRange.split('-').map(Number);
+    return Array.from({ length: 5 }, (_, i) => start + i);
+  }, [fiveYearRange, maxYear]);
 
   const fiveYearDoses = staff.map((member) => {
     const yearlyData = fiveYearYears.map(yr => {
@@ -677,7 +715,7 @@ export default function OfficialReport({
                   onChange={(e) => handleYearChange(Number(e.target.value))}
                   className="w-full text-xs font-bold bg-white text-slate-700 border border-slate-200 rounded-lg p-1.5 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20"
                 >
-                  {[2569, 2568, 2567, 2566, 2565, 2564, 2563].map(yr => (
+                  {systemYears.slice().reverse().map(yr => (
                     <option key={yr} value={yr}>ปี พ.ศ. {yr}</option>
                   ))}
                 </select>
@@ -692,12 +730,12 @@ export default function OfficialReport({
                 <select
                   id="select-report-fiveyear-filter"
                   value={fiveYearRange}
-                  onChange={(e) => handleFiveYearChange(e.target.value as any)}
+                  onChange={(e) => handleFiveYearChange(e.target.value)}
                   className="w-full text-xs font-bold bg-white text-slate-700 border border-slate-200 rounded-lg p-1.5 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="2565-2569">5 ปีล่าสุด (พ.ศ. 2565 - 2569)</option>
-                  <option value="2564-2568">5 ปีก่อน (พ.ศ. 2564 - 2568)</option>
-                  <option value="2563-2567">5 ปีก่อนครึ่ง (พ.ศ. 2563 - 2567)</option>
+                  <option value={`${maxYear - 4}-${maxYear}`}>5 ปีล่าสุด (พ.ศ. {maxYear - 4} - {maxYear})</option>
+                  <option value={`${maxYear - 5}-${maxYear - 1}`}>5 ปีก่อน (พ.ศ. {maxYear - 5} - {maxYear - 1})</option>
+                  <option value={`${maxYear - 6}-${maxYear - 2}`}>5 ปีก่อนครึ่ง (พ.ศ. {maxYear - 6} - {maxYear - 2})</option>
                 </select>
               </div>
             )}
