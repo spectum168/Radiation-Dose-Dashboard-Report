@@ -218,6 +218,24 @@ export default function App() {
     setDoseRecords(updatedRecords);
     saveRecords(updatedRecords);
 
+    // Also update cumulative historical doses for that year in staffList
+    const recordYear = (newDose.yearMonth.split('/')[0] || '2569').trim();
+    const updatedStaffList = staffList.map(s => {
+      if (s.id === newDose.staffId) {
+        const currentVal = s.historicalDoses[recordYear] || 0;
+        return {
+          ...s,
+          historicalDoses: {
+            ...s.historicalDoses,
+            [recordYear]: currentVal + hp10
+          }
+        };
+      }
+      return s;
+    });
+    setStaffList(updatedStaffList);
+    saveStaff(updatedStaffList);
+
     // Reset fields while retaining standard defaults
     setNewDose({
       ...newDose,

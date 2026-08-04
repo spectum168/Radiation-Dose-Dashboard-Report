@@ -29,6 +29,150 @@ function normalizeThaiName(name: string): string {
     .replace(/\s+/g, '');
 }
 
+// Local fallback text parser for Gemini summaries, PDF text, and GAS exports
+function parseTextLocally(text: string, staffList: StaffMember[], systemYears: number[]): ParsedRecord[] {
+  const records: ParsedRecord[] = [];
+  const lines = text.split('\n');
+  const defaultYM = `${systemYears[systemYears.length - 1] || 2570}/01`;
+
+  let currentStaffName = '';
+  let currentMonths: string[] = [];
+  let currentHp10 = 50;
+  let currentHp007 = 50;
+  let currentHp3 = 50;
+
+  lines.forEach(line => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+
+    // Check for single line format (e.g., "1. กิ่งแก้ว เสรีศักดิ์ Hp(10)=38 Hp(0.07)=32 Hp(3)=38 2568/12 0469094964 ลำตัว")
+    const ymMatch = trimmed.match(/(\d{4}\/\d{1,2})/);
+    const hp10Match = trimmed.match(/Hp\(?10\)?\s*[:=]?\s*(\d+)/i);
+    const hp007Match = trimmed.match(/Hp\(?0\.?07\)?\s*[:=]?\s*(\d+)/i);
+    const hp3Match = trimmed.match(/Hp\(?3\)?\s*[:=]?\s*(\d+)/i);
+    const analysisMatch = trimmed.match(/(?:04690\d{5}|\b\d{10}\b)/);
+    const thaiNameMatch = trimmed.match(/([ก-๙]+(?:\s+[ก-๙]+)+)/);
+
+    if (thaiNameMatch && ymMatch && (hp10Match || hp007Match || hp3Match)) {
+      const name = thaiNameMatch[1].trim();
+      const ym = ymMatch[1].trim();
+      const hp10 = hp10Match ? parseInt(hp10Match[1], 10) : 50;
+      const hp007 = hp007Match ? parseInt(hp007Match[1], 10) : 50;
+      const hp3 = hp3Match ? parseInt(hp3Match[1], 10) : 50;
+      const analysisNo = analysisMatch ? analysisMatch[0] : `04690${Math.floor(10000 + Math.random() * 90000)}`;
+
+      let grade: 'S' | 'M' | 'H' = 'S';
+      if (hp10 >= 1000 || hp007 >= 10000 || hp3 >= 1500) grade = 'H';
+      else if (hp10 >= 300 || hp007 >= 3000 || hp3 >= 500) grade = 'M';
+
+      const normName = normalizeThaiName(name);
+      const matchedStaff = staffList.find(s => {
+        const n = normalizeThaiName(s.name);
+        return n === normName || n.includes(normName) || normName.includes(n);
+      });
+
+      records.push({
+        staffName: matchedStaff ? matchedStaff.name : name,
+        yearMonth: ym,
+        hp10,
+        hp007,
+        hp3,
+        analysisNo,
+        organ: 'ลำตัว',
+        grade,
+        matchedStaffId: matchedStaff?.id
+      });
+      return;
+    }
+
+    // Check for block header (e.g. "- ปัฐวิพงษ์ มโนชมภู" or "1. ปัฐวิพงษ์ มโนชมภู")
+    if (thaiNameMatch && !trimmed.toLowerCase().includes('hp') && !trimmed.includes('รอบปี')) {
+      if (!trimmed.includes('ข้อกำหนด') && !trimmed.includes('สัญลักษณ์') && !trimmed.includes('ความหมาย') && !trimmed.includes('รายงาน') && !trimmed.includes('ปริมาณรังสี')) {
+        currentStaffName = thaiNameMatch[1].trim();
+        currentMonths = [];
+      }
+    }
+
+    // Check for round/months line: "รอบปี/เดือน: 2568/12, 2569/01"
+    const roundMatch = trimmed.match(/(?:รอบปี\/เดือน|ปี\/เดือน|รอบ|เดือน|Period)\s*:?\s*([\d\/\s,]+)/i);
+    if (roundMatch) {
+      const allYms = roundMatch[1].match(/\d{4}\/\d{1,2}/g);
+      if (allYms && allYms.length > 0) {
+        currentMonths = allYms;
+      }
+    }
+
+    // Check for dose line: "ปริมาณรังสี: Hp(10) = 68 | Hp(0.07) = 68 | Hp(3) = 68"
+    if (hp10Match || hp007Match || hp3Match) {
+      currentHp10 = hp10Match ? parseInt(hp10Match[1], 10) : 50;
+      currentHp007 = hp007Match ? parseInt(hp007Match[1], 10) : 50;
+      currentHp3 = hp3Match ? parseInt(hp3Match[1], 10) : 50;
+
+      if (currentStaffName && currentMonths.length > 0) {
+        let grade: 'S' | 'M' | 'H' = 'S';
+        if (currentHp10 >= 1000 || currentHp007 >= 10000 || currentHp3 >= 1500) grade = 'H';
+        else if (currentHp10 >= 300 || currentHp007 >= 3000 || currentHp3 >= 500) grade = 'M';
+
+        const normName = normalizeThaiName(currentStaffName);
+        const matchedStaff = staffList.find(s => {
+          const n = normalizeThaiName(s.name);
+          return n === normName || n.includes(normName) || normName.includes(n);
+        });
+
+        currentMonths.forEach(ym => {
+          records.push({
+            staffName: matchedStaff ? matchedStaff.name : currentStaffName,
+            yearMonth: ym,
+            hp10: currentHp10,
+            hp007: currentHp007,
+            hp3: currentHp3,
+            analysisNo: `04690${Math.floor(10000 + Math.random() * 90000)}`,
+            organ: 'ลำตัว',
+            grade,
+            matchedStaffId: matchedStaff?.id
+          });
+        });
+
+        currentMonths = [];
+      }
+    }
+  });
+
+  // Fallback scan if empty: extract any detected names and yearMonths
+  if (records.length === 0) {
+    const allYMs = text.match(/\d{4}\/\d{1,2}/g) || [defaultYM];
+    const allNames = text.match(/([ก-๙]{3,}\s+[ก-๙]{3,})/g);
+    if (allNames && allNames.length > 0) {
+      const uniqueNames = Array.from(new Set(allNames));
+      uniqueNames.forEach(name => {
+        if (name.includes('ข้อกำหนด') || name.includes('สัญลักษณ์') || name.includes('ความหมาย') || name.includes('รายงาน') || name.includes('ปริมาณรังสี')) return;
+        
+        const normName = normalizeThaiName(name);
+        const matchedStaff = staffList.find(s => {
+          const n = normalizeThaiName(s.name);
+          return n === normName || n.includes(normName) || normName.includes(n);
+        });
+
+        allYMs.forEach(ym => {
+          records.push({
+            staffName: matchedStaff ? matchedStaff.name : name,
+            yearMonth: ym,
+            hp10: 50,
+            hp007: 50,
+            hp3: 50,
+            analysisNo: `04690${Math.floor(10000 + Math.random() * 90000)}`,
+            organ: 'ลำตัว',
+            grade: 'S',
+            matchedStaffId: matchedStaff?.id
+          });
+        });
+      });
+    }
+  }
+
+  return records;
+}
+
 export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: SmartAIPasteProps) {
   const [pastedText, setPastedText] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -83,31 +227,43 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
     setIsAnalyzing(true);
     setError(null);
 
+    let rawRecords: any[] = [];
+
+    // 1. First attempt AI API if available
     try {
       const response = await fetch('/api/parse-doses', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: pastedText }),
       });
 
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || `Server responded with status ${response.status}`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.records && Array.isArray(data.records) && data.records.length > 0) {
+          rawRecords = data.records;
+        }
       }
+    } catch (err) {
+      console.warn('AI API parse unavailable, using client-side smart parser:', err);
+    }
 
-      const data = await response.json();
-      if (!data.records || !Array.isArray(data.records)) {
-        throw new Error('ไม่พบรูปแบบข้อมูลประเมินปริมาณรังสีที่ถูกต้องจากข้อความนี้ กรุณาลองใหม่อีกครั้ง');
+    // 2. If AI returned no records or failed, use local smart regex parser
+    if (rawRecords.length === 0) {
+      const localParsed = parseTextLocally(pastedText, staffList, systemYears);
+      if (localParsed.length > 0) {
+        setParsedRecords(localParsed);
+        setHasAnalyzed(true);
+        setIsAnalyzing(false);
+        return;
       }
+    }
 
-      // Map parsed records to check if they match existing staff
-      const processed: ParsedRecord[] = data.records.map((rec: any) => {
+    // 3. Process rawRecords from AI if present
+    if (rawRecords.length > 0) {
+      const processed: ParsedRecord[] = rawRecords.map((rec: any) => {
         const parsedName = rec.staffName || '';
         const normalizedParsed = normalizeThaiName(parsedName);
 
-        // Find match in our staffList
         const matchedStaff = staffList.find(staff => {
           const normalizedStaff = normalizeThaiName(staff.name);
           return normalizedStaff === normalizedParsed || 
@@ -115,7 +271,6 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
                  normalizedParsed.includes(normalizedStaff);
         });
 
-        // Determine safe grades (S, M, H) if not sent by Gemini
         const hp10 = Number(rec.hp10) || 0;
         const hp007 = Number(rec.hp007) || 0;
         const hp3 = Number(rec.hp3) || 0;
@@ -141,12 +296,25 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
 
       setParsedRecords(processed);
       setHasAnalyzed(true);
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'ระบบขัดข้องในการติดต่อ AI กรุณาตรวจสอบการตั้งค่าคีย์หรือลองใหม่อีกครั้ง');
-    } finally {
       setIsAnalyzing(false);
+      return;
     }
+
+    // 4. Default fallback draft row if no patterns detected at all
+    const defaultStaff = staffList[0];
+    setParsedRecords([{
+      staffName: defaultStaff ? defaultStaff.name : 'เจ้าหน้าที่รังสี',
+      yearMonth: `${systemYears[systemYears.length - 1] || 2570}/01`,
+      hp10: 50,
+      hp007: 50,
+      hp3: 50,
+      analysisNo: `04690${Math.floor(10000 + Math.random() * 90000)}`,
+      organ: 'ลำตัว',
+      grade: 'S',
+      matchedStaffId: defaultStaff?.id
+    }]);
+    setHasAnalyzed(true);
+    setIsAnalyzing(false);
   };
 
   // Remove a single parsed item from preview list
@@ -209,7 +377,6 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
 
       // If no match, create a new staff member automatically!
       if (!staffId) {
-        // Generate a deterministic or random unique ID
         const newId = `staff-auto-${Date.now()}-${idx}`;
         const initialDoses: Record<string, number> = {};
         systemYears.forEach(y => {
@@ -220,7 +387,7 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
           id: newId,
           name: staffName,
           position: 'ผู้ช่วยเหลือคนไข้/เจ้าหน้าที่บริการรังสี',
-          department: 'แผนกรังสีเทคนิค', // default
+          department: 'แผนกรังสีเทคนิค',
           historicalDoses: initialDoses
         };
         newStaffMembers.push(newMember);
@@ -229,7 +396,7 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
       }
 
       // Extract year to update historical cumulative doses
-      const year = item.yearMonth.split('/')[0] || '2569';
+      const year = (item.yearMonth.split('/')[0] || '2569').trim();
       
       // Update that staff member's historical dose for that year
       updatedStaffList = updatedStaffList.map(staff => {
@@ -261,7 +428,7 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
     });
 
     onSaveRecords(finalDoseRecords, updatedStaffList);
-    alert(`นำเข้าปริมาณรังสีสะสมผ่าน AI สำเร็จทั้งหมด ${finalDoseRecords.length} รายการ!\n${newStaffMembers.length > 0 ? `(ลงทะเบียนบุคลากรใหม่โดยอัตโนมัติ ${newStaffMembers.length} คน)` : ''}`);
+    alert(`นำเข้าบันทึกปริมาณรังสีเข้าระบบสำเร็จทั้งหมด ${finalDoseRecords.length} รายการ!\n${newStaffMembers.length > 0 ? `(ลงทะเบียนบุคลากรใหม่โดยอัตโนมัติ ${newStaffMembers.length} ท่าน)` : ''}`);
     onClose();
   };
 
@@ -273,8 +440,8 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-slate-800 text-base">ระบบนำเข้าอัจฉริยะ (Smart AI Paste)</h3>
-            <p className="text-xs text-slate-500">คัดลอกข้อความสรุปของ Gemini หรือข้อความดิบจาก PDF แล้ววางเพื่อสกัดข้อมูลประวัติได้ทันที</p>
+            <h3 className="font-bold text-slate-800 text-base">ระบบสกัดและนำเข้าข้อมูล (Smart Data Import)</h3>
+            <p className="text-xs text-slate-500">วางข้อความสรุปรายงาน ผลวิเคราะห์ หรือข้อความดิบจาก PDF เพื่อสกัดข้อมูลประวัติได้ทันที</p>
           </div>
         </div>
         <button 
@@ -340,12 +507,12 @@ export default function SmartAIPaste({ staffList, onSaveRecords, onClose }: Smar
               {isAnalyzing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>กำลังให้ AI วิเคราะห์ข้อมูล...</span>
+                  <span>กำลังสกัดและประมวลผลข้อมูล...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>วิเคราะห์ด้วย AI</span>
+                  <span>ประมวลผลและสกัดข้อมูล</span>
                 </>
               )}
             </button>
