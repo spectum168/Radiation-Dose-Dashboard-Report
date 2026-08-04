@@ -788,6 +788,21 @@ export default function App() {
                         <option value="hp3">Hp(3) เลนส์ตา</option>
                       </select>
 
+                      {/* Select Year Dropdown */}
+                      <div className="flex items-center gap-1 bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 rounded-xl px-2.5 py-1 transition">
+                        <span className="text-[11px] font-bold text-blue-700 whitespace-nowrap">ปีที่เลือก:</span>
+                        <select
+                          id="select-chart-year-dropdown"
+                          value={yearlyChartTargetYear}
+                          onChange={(e) => setYearlyChartTargetYear(Number(e.target.value))}
+                          className="bg-transparent text-xs font-bold text-blue-800 outline-none cursor-pointer"
+                        >
+                          {systemYears.slice().reverse().map(y => (
+                            <option key={y} value={y}>ปี {y}</option>
+                          ))}
+                        </select>
+                      </div>
+
                       {/* View Tab Toggle */}
                       <div className="flex bg-slate-100 border border-slate-200 rounded-xl p-0.5">
                         <button
