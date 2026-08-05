@@ -248,6 +248,9 @@ export default function App() {
     alert(`เพิ่มบันทึกปริมาณรังสีของ ${selectedStaff.name} สำเร็จ`);
   };
 
+  // State for filtering raw dose records table
+  const [recordSearchTerm, setRecordSearchTerm] = useState('');
+
   // Add a new Staff Member
   const handleAddStaff = (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,11 +297,32 @@ export default function App() {
 
   // Delete a Dose Record
   const handleDeleteDoseRecord = (id: string, staffName: string, month: string) => {
+    const recordToDelete = doseRecords.find(r => r.id === id);
     const confirmDelete = window.confirm(`คุณต้องการลบบันทึกปริมาณรังสีของ ${staffName} ประจำรอบ ${month} ใช่หรือไม่?`);
     if (confirmDelete) {
-      const filtered = doseRecords.filter(r => r.id !== id);
-      setDoseRecords(filtered);
-      saveRecords(filtered);
+      const filteredRecords = doseRecords.filter(r => r.id !== id);
+      setDoseRecords(filteredRecords);
+      saveRecords(filteredRecords);
+
+      if (recordToDelete) {
+        const recordYear = (recordToDelete.yearMonth.split('/')[0] || '2569').trim();
+        const updatedStaffList = staffList.map(s => {
+          if (s.id === recordToDelete.staffId) {
+            const currentVal = s.historicalDoses[recordYear] || 0;
+            const newVal = Math.max(0, currentVal - recordToDelete.hp10);
+            return {
+              ...s,
+              historicalDoses: {
+                ...s.historicalDoses,
+                [recordYear]: newVal
+              }
+            };
+          }
+          return s;
+        });
+        setStaffList(updatedStaffList);
+        saveStaff(updatedStaffList);
+      }
     }
   };
 
@@ -393,6 +417,18 @@ export default function App() {
                           s.position.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesSearch;
   });
+
+  // Filter dose records based on search term
+  const filteredDoseRecords = useMemo(() => {
+    if (!recordSearchTerm.trim()) return doseRecords;
+    const q = recordSearchTerm.toLowerCase().trim();
+    return doseRecords.filter(r => 
+      r.staffName.toLowerCase().includes(q) ||
+      r.yearMonth.includes(q) ||
+      r.analysisNo.toLowerCase().includes(q) ||
+      r.organ.toLowerCase().includes(q)
+    );
+  }, [doseRecords, recordSearchTerm]);
 
   if (!reportSettings) {
     return (
@@ -1225,6 +1261,15 @@ export default function App() {
                   คุณสามารถบันทึกประวัติรังสีรายบุคคลด้วยการกรอกฟอร์มปกติ หรือนำเข้าข้อมูลอัจฉริยะผ่านเมนูระบบนำเข้าอัจฉริยะ (Smart AI Paste)
                 </p>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAIPaste(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-md transition hover:-translate-y-0.5 cursor-pointer self-start md:self-auto"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span>เปิดระบบสกัดและนำเข้าข้อมูลด้วย AI (Smart Paste)</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1318,6 +1363,34 @@ export default function App() {
                         required
                       />
                     </div>
+                  </div>
+
+                  {/* Live Grade Assessment Status Badge */}
+                  <div className="p-2 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-[11px]">
+                    <span className="text-slate-500 font-semibold">ระดับประเมินอัตโนมัติ:</span>
+                    {(() => {
+                      const h10 = Number(newDose.hp10);
+                      const h07 = Number(newDose.hp007);
+                      const h3 = Number(newDose.hp3);
+                      if (h10 >= 1000 || h07 >= 10000 || h3 >= 1500) {
+                        return (
+                          <span className="font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md border border-rose-200">
+                            H (เฝ้าระวังสูงสุด)
+                          </span>
+                        );
+                      } else if (h10 >= 300 || h07 >= 3000 || h3 >= 500) {
+                        return (
+                          <span className="font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                            M (กำกับติดตาม)
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                          S (ปลอดภัยปกติ)
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   <div>
@@ -1525,20 +1598,32 @@ export default function App() {
               <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="font-bold text-slate-800 text-base">รายการตรวจปริมาณรังสีรายเดือนเดี่ยวทั้งหมด</h3>
-                  <p className="text-xs text-slate-400">ควบคุมฐานข้อมูล ลบบันทึกที่วิเคราะห์ผิด หรือปรับแก้ไขการประเมินย้อนหลัง</p>
+                  <p className="text-xs text-slate-400">ควบคุมฐานข้อมูล ลบบันทึกที่วิเคราะห์ผิด หรือค้นหารายการย้อนหลัง</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative w-full sm:w-56">
+                    <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      id="search-dose-records"
+                      type="text"
+                      placeholder="ค้นหาชื่อ, รอบเดือน, เลขแลป..."
+                      value={recordSearchTerm}
+                      onChange={(e) => setRecordSearchTerm(e.target.value)}
+                      className="w-full text-xs border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+                    />
+                  </div>
+
                   <button
                     id="btn-download-csv"
                     type="button"
                     onClick={handleDownloadCSV}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition hover:-translate-y-0.5 duration-200 cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition hover:-translate-y-0.5 duration-200 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>ดาวน์โหลด CSV สำรองข้อมูล</span>
+                    <span>ดาวน์โหลด CSV</span>
                   </button>
                   <span className="text-xs font-mono font-bold bg-slate-100 text-slate-600 px-3 py-1 rounded-full border border-slate-200">
-                    รวม {doseRecords.length} รายการบันทึก
+                    {filteredDoseRecords.length} / {doseRecords.length} รายการ
                   </span>
                 </div>
               </div>
@@ -1559,8 +1644,8 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {doseRecords.length > 0 ? (
-                      doseRecords.map((rec) => (
+                    {filteredDoseRecords.length > 0 ? (
+                      filteredDoseRecords.map((rec) => (
                         <tr key={rec.id} className="border-b border-slate-100 hover:bg-slate-50 transition">
                           <td className="p-4 font-bold text-slate-800">{rec.staffName}</td>
                           <td className="p-4 text-center font-bold text-blue-600 font-mono">{rec.yearMonth}</td>
